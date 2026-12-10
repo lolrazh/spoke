@@ -9,7 +9,7 @@ const seen = new Set<string>();
 let cancelledAt = 0;
 
 export function invalidateEditLearning(): void { cancelledAt = Date.now(); }
-export function editLearningEnabled(): boolean { return state.appPreferences.learnFromEdits !== false; }
+export function editLearningEnabled(): boolean { return state.appPreferences.learnFromEdits === true; }
 
 export function broadcastVocabulary(): void {
   for (const window of BrowserWindow.getAllWindows()) {

@@ -20,6 +20,7 @@ function owner() { return Object.assign(new EventEmitter(), { isDestroyed: () =>
 describe("context IPC ownership", () => {
   beforeEach(() => { vi.clearAllMocks(); state.appPreferences = {}; mocks.save.mockReturnValue(true); registerContextIpc(); });
   it("ignores another window's freeze and end requests, and cleans up on reload", () => {
+    state.appPreferences.screenContextEnabled = true;
     const a = owner(), b = owner();
     mocks.on.get("context:begin")!({ sender: a }, "speech");
     expect(ownsScreenContext(b, "speech")).toBeUndefined();
@@ -32,8 +33,8 @@ describe("context IPC ownership", () => {
     expect(mocks.end).toHaveBeenCalledWith("speech");
     expect(a.listenerCount("destroyed")).toBe(0);
   });
-  it("still stops edit watching when screen context is disabled", () => {
-    state.appPreferences.screenContextEnabled = false;
+  it("reads no screen and still stops edit watching until screen context is turned on", () => {
+    expect(mocks.handlers.get("context:settings")!({})).toEqual({ screenContext: false, learnFromEdits: false });
     const a = owner();
     mocks.on.get("context:begin")!({ sender: a }, "disabled");
     expect(mocks.begin).not.toHaveBeenCalled();
@@ -48,8 +49,9 @@ describe("context IPC ownership", () => {
   });
   it("rolls back settings when persistence fails", () => {
     mocks.save.mockReturnValue(false);
-    const result = mocks.handlers.get("context:set-settings")!({}, { screenContext: false, learnFromEdits: false });
-    expect(result).toEqual({ screenContext: true, learnFromEdits: true });
+    const result = mocks.handlers.get("context:set-settings")!({}, { screenContext: true, learnFromEdits: true });
+    expect(result).toEqual({ screenContext: false, learnFromEdits: false });
     expect(state.appPreferences).toEqual({});
+    expect(mocks.warm).not.toHaveBeenCalled();
   });
 });

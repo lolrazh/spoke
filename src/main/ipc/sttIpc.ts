@@ -25,9 +25,12 @@ import {
 import { listModelInfos } from "../localModelContract";
 import { scheduleLocalSidecarPrewarm } from "../windows";
 import { LocalStreamIpcController } from "./localStreamIpcController";
-import { registerContextIpc, ownsScreenContext } from "./contextIpc";
+import {
+  registerContextIpc,
+  ownsScreenContext,
+  screenContextEnabled,
+} from "./contextIpc";
 import { prewarmScreenContext } from "../screenContext";
-import { state } from "../windowState";
 
 const localStreams = new LocalStreamIpcController(
   beginLocalStreamingSession,
@@ -37,7 +40,7 @@ const localStreams = new LocalStreamIpcController(
 
 export function registerSttIpc(): void {
   registerContextIpc();
-  if (state.appPreferences.screenContextEnabled !== false) prewarmScreenContext();
+  if (screenContextEnabled()) prewarmScreenContext();
   // ============ Local Whisper IPC handlers ============
 
   ipcMain.handle("stt:get-model-status", () => {
@@ -61,7 +64,7 @@ export function registerSttIpc(): void {
   });
 
   ipcMain.handle("stt:prewarm-local", () => {
-    if (state.appPreferences.screenContextEnabled !== false) prewarmScreenContext();
+    if (screenContextEnabled()) prewarmScreenContext();
     prewarmLocalSidecar("renderer");
     return { ok: true };
   });

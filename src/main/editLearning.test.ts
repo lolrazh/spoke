@@ -10,7 +10,7 @@ describe("local edit learning", () => {
   const event = (id: string) => ({ id, startedAt: Date.now(), verified: true, before: "Ask Prianka tomorrow.", after: "Ask Priyanka tomorrow.", names: ["Priyanka"] });
   async function setup() {
     const owner = (await import("./windowState")).state;
-    owner.appPreferences = {};
+    owner.appPreferences = { learnFromEdits: true };
     return { owner, ...(await import("./editLearning")) };
   }
   it("requires two different verified insertions and persists only the word pair", async () => {
