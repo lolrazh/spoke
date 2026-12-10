@@ -15,7 +15,7 @@ export interface InsertTextAtCursorResult {
 const INSERTION_CONTEXT_CHARS = 96;
 let insertionTail: Promise<unknown> = Promise.resolve();
 let latestInsertion = 0;
-let pendingClipboard: { wait: () => Promise<boolean> } | null = null;
+let pendingClipboard: { settle: () => Promise<void> } | null = null;
 
 export function insertTextAtCursor(
   text: string,
@@ -30,16 +30,11 @@ async function performInsertion(
 ): Promise<InsertTextAtCursorResult> {
   if (typeof text !== "string" || !text)
     return { success: false, error: "Cannot insert empty text." };
-  // Posting keys does not consume the clipboard. Keep the previous payload
-  // until a reader requests it, even when its dispatch already returned.
+  // Posting keys does not consume the clipboard. A paste still on its way
+  // gets its time to be read before the clipboard changes. One that nobody
+  // read does not hold up later dictations: its text is in history.
   if (pendingClipboard) {
-    if (!(await pendingClipboard.wait())) {
-      return {
-        success: false,
-        verified: false,
-        error: "Previous paste is not confirmed. Text remains on clipboard.",
-      };
-    }
+    await pendingClipboard.settle();
     pendingClipboard = null;
   }
   const insertionId = ++latestInsertion;
@@ -99,16 +94,10 @@ async function performInsertion(
       }, 500);
       timer.unref?.();
     };
-    let readAttempt: Promise<boolean> | null = receipt.clipboardRead;
     pendingClipboard = {
-      wait: async () => {
-        // A timeout is not consumption. A later attempt can observe a late
-        // read without replacing the outstanding clipboard payload.
-        readAttempt ??= receipt.waitForClipboardRead();
-        const read = await readAttempt;
-        if (read) scheduleRestore();
-        else readAttempt = null;
-        return read;
+      settle: async () => {
+        if ((await receipt.clipboardRead) || receipt.clipboardWasRead())
+          scheduleRestore();
       },
     };
     // Dispatch stays fast. Observe clipboard consumption separately; leave

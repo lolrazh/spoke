@@ -29,7 +29,7 @@ vi.mock("./pasteDaemon", () => ({
     clipboardStore.text = payload;
     return {
       clipboardRead: Promise.resolve(true),
-      waitForClipboardRead: async () => true,
+      clipboardWasRead: () => true,
       clipboardMs: 0.1,
       dispatchMs: 0.1,
       restoreClipboard: async () => {
@@ -215,6 +215,21 @@ describe("main/pasteOrchestrator insertTextAtCursor", () => {
       success: true,
       method: "targeted-cmd-v",
     });
+  });
+
+  it("pastes the next dictation after a paste that nobody read", async () => {
+    vi.mocked(insertViaPasteDaemon).mockResolvedValueOnce({
+      clipboardRead: Promise.resolve(false),
+      clipboardWasRead: () => false,
+      clipboardMs: 0.1,
+      dispatchMs: 0.1,
+      restoreClipboard: async () => undefined,
+    });
+    expect((await insertTextAtCursor("first")).success).toBe(true);
+    expect((await insertTextAtCursor("second")).success).toBe(true);
+    expect((await insertTextAtCursor("third")).success).toBe(true);
+    expect(insertViaPasteDaemon).toHaveBeenCalledTimes(3);
+    expect(vi.mocked(insertViaPasteDaemon).mock.calls[1][0]).toBe("second ");
   });
 
   it("does not add a trailing space before existing punctuation", async () => {

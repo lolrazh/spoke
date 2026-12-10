@@ -41,4 +41,23 @@ describe("paste and edit event separation", () => {
     expect(writes.some(line => line.startsWith("paste-learn:"))).toBe(false);
     child.emit("exit");
   });
+  it("reports an unread paste at once and counts a read that arrives late", async () => {
+    const { child, writes, daemon } = await setup();
+    vi.useFakeTimers();
+    try {
+      const pasted = daemon.insertViaPasteDaemon("hello", 42);
+      await vi.waitFor(() => expect(writes.some(line => line.startsWith("paste-learn:42:"))).toBe(true));
+      child.stdout.emit("data", "clipboard-token:3\npaste-done\n");
+      const result = await pasted;
+      await vi.advanceTimersByTimeAsync(daemon.CLIPBOARD_READ_TIMEOUT_MS);
+      expect(await result.clipboardRead).toBe(false);
+      expect(result.clipboardWasRead()).toBe(false);
+      child.stdout.emit("data", "clipboard-read:3\n");
+      expect(result.clipboardWasRead()).toBe(true);
+      expect(result.clipboardWasRead()).toBe(true);
+    } finally {
+      vi.useRealTimers();
+      child.emit("exit");
+    }
+  });
 });
