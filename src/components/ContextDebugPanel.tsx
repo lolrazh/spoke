@@ -77,7 +77,7 @@ export default function ContextDebugPanel() {
   const [runId, setRunId] = useState("");
   const [detail, setDetail] = useState<{ run: ContextDebugRun; image?: string }>();
   const [label, setLabel] = useState("Names across apps");
-  const [audio, setAudio] = useState(false);
+  const [audio, setAudio] = useState(true);
   const [expected, setExpected] = useState("");
   const [notes, setNotes] = useState("");
   const [message, setMessage] = useState("");
@@ -119,7 +119,7 @@ export default function ContextDebugPanel() {
       <label className="flex gap-2 items-center"><input type="checkbox" checked={audio} onChange={event => setAudio(event.target.checked)} />Include audio for speech decoder comparisons</label>
       <button className={button} disabled={busy} onClick={() => void action(async () => { const next = await api.start(label, audio); setSetId(next.setId ?? undefined); setOverview(next); setRunId(""); })}>Start test set</button>
     </>}
-    <p className="text-muted-foreground">Start a set, switch to your test app, then dictate normally. Saving stops after 50 runs or when Spoke quits. Finish a dictation before starting another set.</p>
+    <p className="text-muted-foreground">Start a set, switch to your test app, then dictate normally. Saving continues across restarts until you stop it. Finish a dictation before starting another set.</p>
     {overview?.error && <p role="status">{overview.error}</p>}
     {!!overview?.sets.length && <>
       <select className={field} aria-label="Saved test set" value={overview.setId ?? ""} onChange={event => { setSetId(event.target.value); setRunId(""); }}>

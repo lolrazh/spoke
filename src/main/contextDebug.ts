@@ -29,8 +29,18 @@ export async function startDevelopmentContextDebug(): Promise<void> {
   }
 }
 
+/**
+ * Continue the set that was recording at the last quit. Only builds that show
+ * the recorder's controls do this, so no other build can record unseen.
+ */
+export async function resumeContextDebug(): Promise<void> {
+  const flag = process.env.SF_DEVTOOLS;
+  if (flag !== "1" && flag !== "true") return;
+  if (await getStore().resume()) console.info("[ContextDebug] Local test recording resumed");
+}
+
 export function registerContextDebugIpc(): void {
-  void startDevelopmentContextDebug();
+  void resumeContextDebug().then(startDevelopmentContextDebug);
   ipcMain.handle("context-debug:start", async (_event, label: unknown, audio: unknown) => {
     await getStore().start(typeof label === "string" ? label : "Context test", audio === true);
     return getStore().overview();

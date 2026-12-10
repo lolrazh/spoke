@@ -16,16 +16,19 @@ function setup() {
   return api;
 }
 describe("debug test controls", () => {
-  it("requires a deliberate start and makes audio a separate choice", async () => {
+  it("requires a deliberate start and saves audio unless it is unticked", async () => {
     const api = setup(); render(<ContextDebugPanel />);
     await screen.findByRole("button", { name: "Start test set" });
     expect(api.start).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText("Test set name"), { target: { value: "Browser names" } });
     fireEvent.click(screen.getByRole("button", { name: "Start test set" }));
-    await waitFor(() => expect(api.start).toHaveBeenCalledWith("Browser names", false));
+    await waitFor(() => expect(api.start).toHaveBeenCalledWith("Browser names", true));
     await screen.findByText("● Saving debug runs");
     fireEvent.click(screen.getByRole("button", { name: "Stop saving" }));
     await waitFor(() => expect(api.stop).toHaveBeenCalledOnce());
+    fireEvent.click(await screen.findByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "Start test set" }));
+    await waitFor(() => expect(api.start).toHaveBeenLastCalledWith("Browser names", false));
   });
   it("opens a saved run and saves expected text with its stable IDs", async () => {
     const api = setup(); render(<ContextDebugPanel />);

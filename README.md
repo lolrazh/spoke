@@ -193,10 +193,11 @@ image exists only when the production path used OCR. The final-text field is
 the text sent toward insertion, not proof that another app displayed it.
 
 Test sets stay in `context-debug` under Electron's user-data directory. Use
-**Open set folder** to find the JSON records and PNG files. Optional audio is
-saved as 16 kHz mono PCM WAV clips, using the audio sent to speech recognition.
-Audio must be enabled when starting the set. Saving is off by default, stops
-after 50 runs, and does not resume after an app restart. **Stop saving** prevents
+**Open set folder** to find the JSON records and PNG files. Audio is saved as
+16 kHz mono PCM WAV clips, using the audio sent to speech recognition, unless
+it is unticked when starting the set. Saving is off by default. Once started, a
+set has no run limit and keeps recording across restarts of a development
+build, so it can collect weeks of ordinary dictation. **Stop saving** prevents
 new runs; an existing run can still finish. **Delete this run** removes its
 record, image, and audio files. Nothing is uploaded.
 
