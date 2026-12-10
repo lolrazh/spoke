@@ -241,6 +241,12 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
   const [autoSpace, setAutoSpace] = useState<boolean | null>(
     () => settingsSnapshot?.autoSpace ?? null,
   );
+  const [screenContext, setScreenContext] = useState<boolean | null>(
+    () => settingsSnapshot?.screenContext ?? null,
+  );
+  const [learnFromEdits, setLearnFromEdits] = useState<boolean | null>(
+    () => settingsSnapshot?.learnFromEdits ?? null,
+  );
   const [appVersion, setAppVersion] = useState<string>(
     () => settingsSnapshot?.appVersion ?? "",
   );
@@ -256,6 +262,8 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
       setShowFloatingBar(snapshot.showFloatingBar);
       setShowInDock(snapshot.showInDock);
       setAutoSpace(snapshot.autoSpace);
+      setScreenContext(snapshot.screenContext);
+      setLearnFromEdits(snapshot.learnFromEdits);
     });
     return () => {
       isMounted = false;
@@ -546,6 +554,74 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                         icon={
                           <SfIcon
                             name="space"
+                            size={16}
+                            className="text-primary/70"
+                          />
+                        }
+                        inGroup
+                      />
+
+                      <Toggle
+                        label="Screen Context"
+                        description="Use names from the active window"
+                        enabled={screenContext}
+                        onChange={async (enabled) => {
+                          setScreenContext(enabled);
+                          try {
+                            const saved =
+                              await window.localContext?.setSettings({
+                                screenContext: enabled,
+                              });
+                            if (saved) setScreenContext(saved.screenContext);
+                            // Reading windows that expose no text needs screen
+                            // recording access. macOS asks once, and only here,
+                            // on the user's own click.
+                            if (saved?.screenContext) {
+                              void window.localContext
+                                ?.requestScreenPermission()
+                                .catch(() => undefined);
+                            }
+                          } catch (error) {
+                            setScreenContext(!enabled);
+                            console.error(
+                              "[Settings] Failed to set screen context:",
+                              error,
+                            );
+                          }
+                        }}
+                        icon={
+                          <SfIcon
+                            name="text.viewfinder"
+                            size={16}
+                            className="text-primary/70"
+                          />
+                        }
+                        inGroup
+                      />
+
+                      <Toggle
+                        label="Learn Corrections"
+                        description="Add names you correct to the dictionary"
+                        enabled={learnFromEdits}
+                        onChange={async (enabled) => {
+                          setLearnFromEdits(enabled);
+                          try {
+                            const saved =
+                              await window.localContext?.setSettings({
+                                learnFromEdits: enabled,
+                              });
+                            if (saved) setLearnFromEdits(saved.learnFromEdits);
+                          } catch (error) {
+                            setLearnFromEdits(!enabled);
+                            console.error(
+                              "[Settings] Failed to set correction learning:",
+                              error,
+                            );
+                          }
+                        }}
+                        icon={
+                          <SfIcon
+                            name="text.badge.plus"
                             size={16}
                             className="text-primary/70"
                           />

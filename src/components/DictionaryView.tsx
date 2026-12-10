@@ -3,7 +3,6 @@ import { m } from "framer-motion";
 import DateGroup from "./DateGroup";
 import IconButton from "./ui/IconButton";
 import { useVocabulary } from "../hooks/useVocabulary";
-import LocalContextSettings from "./LocalContextSettings";
 import ContextDebugPanel from "./ContextDebugPanel";
 import { panelCascadeContainer, panelCascadeItem } from "./shared/panelMotion";
 
@@ -127,7 +126,6 @@ const DictionaryView: React.FC = () => {
       animate="visible"
       variants={panelCascadeContainer}
     >
-      <DateGroup label="Local context"><LocalContextSettings /></DateGroup>
       <DateGroup label="Context debugging"><ContextDebugPanel /></DateGroup>
       <DateGroup label="Vocabulary">
         {/* First slot in the list: the add-word input, same height/padding as

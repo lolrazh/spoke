@@ -40,6 +40,15 @@ describe("components/SettingsPanel behavior", () => {
       }),
       openSystemPreferences: async () => {},
     };
+    let context = { screenContext: false, learnFromEdits: false };
+    (window as any).localContext = {
+      getSettings: vi.fn(async () => context),
+      setSettings: vi.fn(async (value: Partial<typeof context>) => {
+        context = { ...context, ...value };
+        return context;
+      }),
+      requestScreenPermission: vi.fn(async () => true),
+    };
     (window as any).mic = {
       select: vi.fn(async (_id: string) => ({ ok: true })),
       getSelected: vi.fn(async () => ({ id: "default" })),
@@ -100,6 +109,67 @@ describe("components/SettingsPanel behavior", () => {
     expect((window as any).electron.setAutoSpaceEnabled).toHaveBeenCalledWith(
       false,
     );
+
+    unmount();
+  }, 10_000);
+
+  it("keeps screen context off until the user turns it on, then asks for screen access", async () => {
+    const SettingsPanel = (await import("./SettingsPanel")).default;
+    const { container, unmount } = render(React.createElement(SettingsPanel));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    const switches = Array.from(container.querySelectorAll(".switch-track"));
+    // Defaults group order: Floating Bar, Dock, Auto-Space, Screen Context,
+    // Learn Corrections
+    const screenContextSwitch = switches[3] as HTMLElement;
+    expect(screenContextSwitch.getAttribute("aria-checked")).toBe("false");
+    const context = (window as any).localContext;
+    expect(context.requestScreenPermission).not.toHaveBeenCalled();
+
+    await act(async () => {
+      screenContextSwitch.dispatchEvent(
+        new MouseEvent("click", { bubbles: true }),
+      );
+      await Promise.resolve();
+    });
+    expect(context.setSettings).toHaveBeenCalledWith({ screenContext: true });
+    expect(context.requestScreenPermission).toHaveBeenCalledOnce();
+    expect(screenContextSwitch.getAttribute("aria-checked")).toBe("true");
+
+    await act(async () => {
+      screenContextSwitch.dispatchEvent(
+        new MouseEvent("click", { bubbles: true }),
+      );
+      await Promise.resolve();
+    });
+    expect(context.setSettings).toHaveBeenLastCalledWith({
+      screenContext: false,
+    });
+    // Turning it off never prompts.
+    expect(context.requestScreenPermission).toHaveBeenCalledOnce();
+
+    unmount();
+  }, 10_000);
+
+  it("saves correction learning separately from screen context", async () => {
+    const SettingsPanel = (await import("./SettingsPanel")).default;
+    const { container, unmount } = render(React.createElement(SettingsPanel));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    const switches = Array.from(container.querySelectorAll(".switch-track"));
+    const learnSwitch = switches[4] as HTMLElement;
+    expect(learnSwitch.getAttribute("aria-checked")).toBe("false");
+    await act(async () => {
+      learnSwitch.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      await Promise.resolve();
+    });
+    const context = (window as any).localContext;
+    expect(context.setSettings).toHaveBeenCalledWith({ learnFromEdits: true });
+    expect(context.requestScreenPermission).not.toHaveBeenCalled();
 
     unmount();
   }, 10_000);

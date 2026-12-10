@@ -79,20 +79,20 @@ the app's local speech recognition.
 
 ### Local screen context and edit learning
 
-The Dictionary view has two independent controls, enabled by default:
+Settings has two independent switches. Both are off until you turn them on:
 
-- **Use names from the active window** uses a separate local helper to read
+- **Screen Context** uses a separate local helper to read
   screen context when dictation starts. It reads Accessibility text first. A few names from an input
   or sidebar do not prove that the main text was read. Unless a complete text
   area covers at least 80% of the window, it supplements those terms with local
   Apple Vision OCR. OCR needs the
-  optional screen recording permission; the app requests it only from the
-  **Allow local screen reading** button. It reads the visible portion of the
+  optional screen recording permission; the app requests it only when you
+  turn the switch on. It reads the visible portion of the
   target window on the display with the largest overlap, at 1–1.5 pixels per
   point, with an 8-million-pixel limit. An oversized window is
   cropped around its centre; debug records show when that limit clipped it.
   It does not reduce a full window to a small, unreadable image.
-- **Learn verified name corrections** first checks that the exact pasted text
+- **Learn Corrections** first checks that the exact pasted text
   appears in the same Accessibility field. It watches that field for up to
   30 seconds, then accepts only a small name correction after 1.5 seconds
   without further changes. The same correction must occur in two separate
