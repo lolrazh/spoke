@@ -50,6 +50,7 @@ import {
   getNotchReport,
   cloneDisplayNotchInfo,
 } from "./notchReporter";
+import { sameBounds, shouldRequestBounds } from "./pillPlacement";
 import { savePillPreferences } from "./preferences";
 import { smoothShow } from "./windowAnimation";
 import { clearHideTimer } from "./floatingBar";
@@ -74,7 +75,14 @@ let followCursorInterval: NodeJS.Timeout | null = null;
 let followCursorActive = false;
 let coalesceTimer: NodeJS.Timeout | null = null;
 let pendingBounds: Rectangle | null = null;
+// The bounds last sent to the OS, which may not be where the window ended up.
+// See shouldRequestBounds for why this is tracked.
+let lastRequestedBounds: Rectangle | null = null;
 let lastFollowCursorPoint: Point | null = null;
+
+function formatBounds(b: Rectangle): string {
+  return `${b.x},${b.y} ${b.width}x${b.height}`;
+}
 
 function getDisplayForPoint(point: Point): Display {
   return screen.getDisplayNearestPoint(point);
@@ -132,14 +140,17 @@ function ensureEnvelopeForDisplay(
     display.bounds.x + Math.round((display.size.width - targetW) / 2);
   // Snap Y to the top safe area of the target display (stick to menu bar/notch)
   const newY = display.workArea.y + ISLAND_VISIBLE_Y;
+  const target = { x: newX, y: newY, width: targetW, height: targetH };
 
   if (
-    current.width !== targetW ||
-    current.height !== targetH ||
-    current.x !== newX ||
-    current.y !== newY
+    shouldRequestBounds({
+      current,
+      target,
+      lastRequested: lastRequestedBounds,
+      onTargetDisplay: screen.getDisplayMatching(current).id === display.id,
+    })
   ) {
-    coalescedSetBounds({ x: newX, y: newY, width: targetW, height: targetH });
+    coalescedSetBounds(target);
   }
   return { scale, width: targetW, height: targetH };
 }
@@ -353,11 +364,23 @@ function coalescedSetBounds(bounds: Rectangle): void {
   // Coalesce within ~16ms
   coalesceTimer = setTimeout(() => {
     coalesceTimer = null;
-    const finalBounds = pendingBounds ?? state.mainWindow!.getBounds();
+    const win = state.mainWindow;
+    const finalBounds = pendingBounds;
     pendingBounds = null;
+    if (!win || win.isDestroyed() || !finalBounds) return;
     try {
-      state.mainWindow!.setBounds(finalBounds, false);
-      if (process.platform === "darwin") state.mainWindow!.invalidateShadow();
+      lastRequestedBounds = finalBounds;
+      win.setBounds(finalBounds, false);
+      if (process.platform === "darwin") win.invalidateShadow();
+      // One line per move, so a pill that jumps around can be read back from
+      // the log. macOS may place the window somewhere other than asked.
+      const applied = win.getBounds();
+      logger.main.info(
+        `[Pill] moved to ${formatBounds(applied)}` +
+          (sameBounds(applied, finalBounds)
+            ? ""
+            : ` (asked ${formatBounds(finalBounds)})`),
+      );
     } catch (e) {
       // ignore
     }
@@ -570,6 +593,7 @@ export const createWindow = () => {
     console.log("Main window has been closed.");
     state.mainWindow = null; // Ensure reference is cleared
     state.mainWindowPostReadyWorkScheduled = false;
+    lastRequestedBounds = null;
   });
 
   state.mainWindow.webContents.once("dom-ready", () => {
