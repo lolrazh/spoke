@@ -147,7 +147,8 @@ Parakeet to its existing post-transcription vocabulary mode.
 
 This is an opt-in accuracy/latency trial, not a default release setting. Larger
 term lists can cause false names; the earlier synthetic full-phrase comparison
-added about 104 ms. In **Dictionary → Context debugging**, model input shows the
+added about 104 ms. In **Dictionary → Context debugging** (development builds
+only), model input shows the
 exact boost terms and vocabulary mode. Model output metrics confirm the decoder
 mode and term count. An old runtime that cannot acknowledge boosting causes an
 error instead of silently behaving as if boosting worked. Details and measured
@@ -181,8 +182,8 @@ but excludes screen capture and IPC. It is not an end-to-end latency guarantee.
 
 ### Save and inspect context tests
 
-Open **Dictionary → Context debugging**, name a test set, and select **Start
-test set**. Switch to another app and dictate normally. Return to the Dictionary
+In a development build (`npm run dev`), open **Dictionary → Context
+debugging**, name a test set, and select **Start test set**. Switch to another app and dictate normally. Return to the Dictionary
 view, choose a run, and add the expected text and notes.
 
 The viewer shows Accessibility text, the exact OCR crop and its position in the

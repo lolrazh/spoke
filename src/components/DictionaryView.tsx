@@ -126,7 +126,12 @@ const DictionaryView: React.FC = () => {
       animate="visible"
       variants={panelCascadeContainer}
     >
-      <DateGroup label="Context debugging"><ContextDebugPanel /></DateGroup>
+      {/* A developer tool for saving and inspecting test runs. */}
+      {window.devFlags?.devConsoleLogs && (
+        <DateGroup label="Context debugging">
+          <ContextDebugPanel />
+        </DateGroup>
+      )}
       <DateGroup label="Vocabulary">
         {/* First slot in the list: the add-word input, same height/padding as
             the word rows so it reads as part of the list, not a header. */}
