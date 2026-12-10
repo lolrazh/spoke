@@ -39,6 +39,15 @@ vi.mock("./pasteDaemon", () => ({
   }),
 }));
 
+const debugMocks = vi.hoisted(() => ({
+  claim: vi.fn((_text: string): string | undefined => undefined),
+  record: vi.fn(),
+}));
+vi.mock("./contextDebug", () => ({
+  claimContextPaste: debugMocks.claim,
+  recordContextDebug: debugMocks.record,
+}));
+
 vi.mock("./selectionInspect", () => ({
   inspectFocusedSelection: vi.fn(async () => ({
     ok: false,
@@ -172,6 +181,40 @@ describe("main/pasteOrchestrator insertTextAtCursor", () => {
     expect(vi.mocked(insertViaPasteDaemon).mock.calls[0][0]).toBe(
       " wonderful ",
     );
+  });
+
+  it("records the cursor context and the pasted text for a recorded dictation", async () => {
+    debugMocks.claim.mockReturnValueOnce("run-a");
+    debugMocks.record.mockClear();
+    vi.mocked(inspectFocusedSelection).mockResolvedValue({
+      ok: true,
+      status: "read:ok",
+      targetPid: 42,
+      range: { location: "It was".length, length: 0 },
+      selectedText: null,
+      context: "It was",
+      valueLength: "It was".length,
+      hadSelection: false,
+      source: "none",
+      rawOutput: "",
+    });
+
+    await insertTextAtCursor("Wonderful");
+    expect(debugMocks.claim).toHaveBeenLastCalledWith("Wonderful");
+    expect(debugMocks.record).toHaveBeenCalledWith(
+      "run-a",
+      "paste",
+      expect.objectContaining({
+        input: "Wonderful",
+        payload: " wonderful ",
+        autoSpace: true,
+        selection: expect.objectContaining({ context: "It was" }),
+      }),
+    );
+    expect(debugMocks.record).toHaveBeenLastCalledWith("run-a", "paste-result", {
+      success: true,
+      method: "targeted-cmd-v",
+    });
   });
 
   it("does not add a trailing space before existing punctuation", async () => {

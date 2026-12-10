@@ -110,7 +110,7 @@ export default function ContextDebugPanel() {
     finally { setBusy(false); }
   };
   return <div className="p-3 space-y-3 text-xs text-foreground/80 no-drag">
-    <p>Save test runs on this Mac. Each run can include screen text, the OCR crop, detected terms, and speech results. Nothing is uploaded.</p>
+    <p>Save test runs on this Mac. Each run can include screen text, the OCR crop, detected terms, speech results, the pasted text, and your edits to it. Nothing is uploaded.</p>
     {overview?.recording ? <div className="flex items-center justify-between gap-2">
       <strong role="status">● Saving debug runs</strong>
       <button className={button} disabled={busy} onClick={() => void action(async () => { setOverview(await api.stop()); })}>Stop saving</button>

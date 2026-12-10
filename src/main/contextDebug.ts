@@ -5,7 +5,39 @@ import { ContextDebugStore } from "./contextDebugStore";
 let store: ContextDebugStore | undefined;
 const getStore = () => store ??= new ContextDebugStore(path.join(app.getPath("userData"), "context-debug"));
 
-export function beginContextDebug(id: string, data: Record<string, unknown>): boolean { return store?.begin(id, data) ?? false; }
+// The dictation whose text is about to be pasted, and the last one that was.
+let awaitingPaste: { id: string; text: string } | undefined;
+let lastPasted: string | undefined;
+
+export function beginContextDebug(id: string, data: Record<string, unknown>): boolean {
+  // A set can span weeks of builds, so each run names the one that made it.
+  return store?.begin(id, { ...data, appVersion: app.getVersion() }) ?? false;
+}
+
+/** The renderer's final text for a recorded dictation. Its paste follows. */
+export function recordContextOutcome(id: string, text: string): void {
+  if (!store?.has(id)) return;
+  store.record(id, "renderer-final", { text: text.slice(0, 20_000) });
+  awaitingPaste = { id, text };
+}
+
+/**
+ * The recorded dictation this paste belongs to, if any. A paste of other text,
+ * such as the paste-last shortcut, belongs to no run.
+ */
+export function claimContextPaste(text: string): string | undefined {
+  lastPasted = awaitingPaste?.text === text ? awaitingPaste.id : undefined;
+  awaitingPaste = undefined;
+  return lastPasted;
+}
+
+/** What the user changed the pasted text to. The native watcher follows only the latest paste. */
+export function recordContextEdit(event: unknown): void {
+  if (!lastPasted || !event || typeof event !== "object") return;
+  const { before, after, verified, startedAt } = event as Record<string, unknown>;
+  if (typeof before !== "string" || typeof after !== "string") return;
+  store?.record(lastPasted, "edit-after-paste", { before: before.slice(0, 20_000), after: after.slice(0, 20_000), verified, startedAt });
+}
 export function contextDebugEnabled(id?: string): boolean { return store?.has(id) ?? false; }
 export function recordContextDebug(id: string | undefined, stage: string, data: Record<string, unknown>): void { store?.record(id, stage, data); }
 export function recordContextAudio(id: string | undefined, pcm: Buffer): void { store?.appendAudio(id, pcm); }

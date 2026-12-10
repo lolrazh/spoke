@@ -7,7 +7,10 @@ vi.mock("electron", () => ({ app: mocks.app, ipcMain: {}, shell: {} }));
 vi.mock("./contextDebugStore", () => ({ ContextDebugStore: class {
   start = mocks.start; resume = mocks.resume; begin = mocks.begin; record = mocks.record; has = mocks.has;
 } }));
-import { resumeContextDebug, startDevelopmentContextDebug } from "./contextDebug";
+import {
+  beginContextDebug, claimContextPaste, recordContextEdit, recordContextOutcome,
+  resumeContextDebug, startDevelopmentContextDebug,
+} from "./contextDebug";
 
 beforeEach(() => {
   vi.clearAllMocks(); mocks.app.isPackaged = false; mocks.start.mockResolvedValue(undefined);
@@ -46,5 +49,25 @@ describe("continuous test recording", () => {
     vi.stubEnv("SF_DEVTOOLS", "1");
     await resumeContextDebug();
     expect(mocks.resume).toHaveBeenCalledOnce();
+  });
+  it("names the build that made each run", () => {
+    beginContextDebug("run-a", { screenContext: true });
+    expect(mocks.begin).toHaveBeenCalledWith("run-a", { screenContext: true, appVersion: "9.9.9" });
+  });
+  it("ties a later edit to the dictation whose text was pasted", () => {
+    recordContextOutcome("run-a", "Ask Prianka.");
+    expect(mocks.record).toHaveBeenLastCalledWith("run-a", "renderer-final", { text: "Ask Prianka." });
+    expect(claimContextPaste("Ask Prianka.")).toBe("run-a");
+    recordContextEdit({ before: "Ask Prianka.", after: "Ask Priyanka.", verified: true, startedAt: 5 });
+    expect(mocks.record).toHaveBeenLastCalledWith("run-a", "edit-after-paste", { before: "Ask Prianka.", after: "Ask Priyanka.", verified: true, startedAt: 5 });
+  });
+  it("keeps a paste of other text out of the run", () => {
+    recordContextOutcome("run-a", "Ask Prianka.");
+    expect(claimContextPaste("An older transcript")).toBeUndefined();
+    mocks.record.mockClear();
+    recordContextEdit({ before: "An older transcript", after: "A newer one" });
+    expect(mocks.record).not.toHaveBeenCalled();
+    // The claim is spent: the same text pasted again later belongs to no run.
+    expect(claimContextPaste("Ask Prianka.")).toBeUndefined();
   });
 });

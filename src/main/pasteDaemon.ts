@@ -4,6 +4,7 @@ import { performance } from "node:perf_hooks";
 import { spawn, type ChildProcess } from "child_process";
 import { getHelperPath } from "./helperPaths";
 import { editLearningEnabled, invalidateEditLearning, receiveVerifiedEdit } from "./editLearning";
+import { recordContextEdit } from "./contextDebug";
 
 type PendingCommand = {
   lines: string[];
@@ -84,7 +85,11 @@ export function preSpawnPasteHelper(): void {
       current.buffer = current.buffer.slice(end + 1);
       if (line.startsWith("learning:")) {
         if (current === session && !current.closed) {
-          try { receiveVerifiedEdit(JSON.parse(line.slice(9))); } catch { /* Ignore invalid helper output. */ }
+          try {
+            const edit: unknown = JSON.parse(line.slice(9));
+            recordContextEdit(edit);
+            receiveVerifiedEdit(edit);
+          } catch { /* Ignore invalid helper output. */ }
         }
         continue;
       }

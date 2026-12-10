@@ -5,6 +5,7 @@ import { insertViaPasteDaemon } from "./pasteDaemon";
 import { formatDictationForInsertion } from "./contextualDictationFormatter";
 import { inspectFocusedSelection } from "./selectionInspect";
 import { state } from "./windowState";
+import { claimContextPaste, recordContextDebug } from "./contextDebug";
 
 export interface InsertTextAtCursorResult {
   success: boolean;
@@ -42,6 +43,7 @@ async function performInsertion(
     pendingClipboard = null;
   }
   const insertionId = ++latestInsertion;
+  const debugRun = claimContextPaste(text);
   const started = performance.now();
   let contextDone: number | null = null,
     handoffDone: number | null = null,
@@ -62,6 +64,21 @@ async function performInsertion(
       contextChars: INSERTION_CONTEXT_CHARS,
     });
     contextDone = performance.now();
+    recordContextDebug(debugRun, "paste", {
+      input: text,
+      payload,
+      autoSpace: state.appPreferences.autoSpace ?? true,
+      selection: {
+        status: selection.status,
+        source: selection.source,
+        context: selection.context,
+        contextExcludesSelection: selection.contextExcludesSelection ?? false,
+        hadSelection: selection.hadSelection,
+        selectedText: selection.selectedText,
+        range: selection.range,
+        valueLength: selection.valueLength,
+      },
+    });
     if (!selection.targetPid)
       throw new Error(`Paste target is unavailable (${selection.status}).`);
     method = "targeted-cmd-v";
@@ -110,11 +127,17 @@ async function performInsertion(
       }
       scheduleRestore();
     });
+    recordContextDebug(debugRun, "paste-result", { success: true, method });
     return { success: true, verified: false };
   } catch (error) {
     // Never retry a dispatched paste: the target may have received it even
     // when the helper did not ACK. Keep a manual paste available instead.
     console.warn("[Paste] Insertion failed:", error);
+    recordContextDebug(debugRun, "paste-result", {
+      success: false,
+      method,
+      error: error instanceof Error ? error.message : String(error),
+    });
     try {
       // Electron 44+ clipboard writes are async; await so a rejected write
       // falls through to the catch instead of becoming an unhandled rejection.

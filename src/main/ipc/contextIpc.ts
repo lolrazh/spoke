@@ -5,7 +5,7 @@ import { state } from "../windowState";
 import { saveAppPreferences } from "../preferences";
 import { getHelperPath } from "../helperPaths";
 import { stopEditLearning } from "../pasteDaemon";
-import { beginContextDebug, recordContextDebug, finishContextAudio, registerContextDebugIpc } from "../contextDebug";
+import { beginContextDebug, recordContextDebug, recordContextOutcome, finishContextAudio, registerContextDebugIpc } from "../contextDebug";
 
 let active: { id: string; owner: WebContents; dispose: () => void } | null = null;
 const validId = (id: unknown): id is string => typeof id === "string" && /^[\w-]{1,80}$/u.test(id);
@@ -50,7 +50,7 @@ export function registerContextIpc(): void {
     if (ownsScreenContext(event.sender, id)) markScreenContextSpeechStopped(id);
   });
   ipcMain.on("context:outcome", (event, id: string, text: unknown) => {
-    if (ownsScreenContext(event.sender, id) && typeof text === "string") recordContextDebug(id, "renderer-final", { text: text.slice(0, 20_000) });
+    if (ownsScreenContext(event.sender, id) && typeof text === "string") recordContextOutcome(id, text);
   });
   ipcMain.on("context:end", (event, id: string) => {
     if (ownsScreenContext(event.sender, id)) active?.dispose();
