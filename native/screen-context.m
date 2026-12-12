@@ -7,6 +7,10 @@
 #import <ScreenCaptureKit/ScreenCaptureKit.h>
 #include <stdatomic.h>
 static atomic_uint captureGeneration;
+// A full window of text. At 4000 a busy terminal or editor lost its lower
+// half, the part being talked about. Name tagging of this much text takes
+// about 25 ms.
+static const NSUInteger TextLimit = 16000;
 
 static id Attribute(AXUIElementRef element, CFStringRef key) {
     if (!element) return nil;
@@ -34,7 +38,7 @@ static CGRect ElementFrame(AXUIElementRef element) {
 }
 
 static NSArray<NSString *> *ExtractNames(NSString *text, NSMutableDictionary *trace) {
-    if (text.length > 4000) text = [text substringToIndex:4000];
+    if (text.length > TextLimit) text = [text substringToIndex:TextLimit];
     NSMutableArray<NSString *> *names = [NSMutableArray array];
     NSMutableArray<NSString *> *tagged = [NSMutableArray array];
     NSMutableArray<NSString *> *identifiers = [NSMutableArray array];
@@ -99,24 +103,24 @@ static NSString *BoundedText(AXUIElementRef element, BOOL *complete) {
     if (visible && CFGetTypeID((__bridge CFTypeRef)visible) == AXValueGetTypeID() &&
         AXValueGetValue((__bridge AXValueRef)visible, kAXValueCFRangeType, &range) &&
         range.location >= 0 && range.length >= 0) {
-        BOOL bounded = range.length <= 4000;
-        range.length = MIN(range.length, 4000);
+        BOOL bounded = range.length <= (CFIndex)TextLimit;
+        range.length = MIN(range.length, (CFIndex)TextLimit);
         AXValueRef parameter = AXValueCreate(kAXValueCFRangeType, &range);
         CFTypeRef result = NULL;
         AXUIElementCopyParameterizedAttributeValue(element, kAXStringForRangeParameterizedAttribute, parameter, &result);
         CFRelease(parameter);
         id value = CFBridgingRelease(result);
-        if ([value isKindOfClass:NSString.class] && [value length] <= 4000) {
+        if ([value isKindOfClass:NSString.class] && [value length] <= TextLimit) {
             *complete = bounded && [value length] == range.length;
             return value;
         }
     }
-    if ([count isKindOfClass:NSNumber.class] && ([count longLongValue] < 0 || [count longLongValue] > 4000)) return @"";
+    if ([count isKindOfClass:NSNumber.class] && ([count longLongValue] < 0 || [count longLongValue] > (long long)TextLimit)) return @"";
     if (![count isKindOfClass:NSNumber.class] && ![role isEqual:@"AXStaticText"]) return @"";
     id value = Attribute(element, kAXValueAttribute);
     if (![value isKindOfClass:NSString.class]) return @"";
-    *complete = [count isKindOfClass:NSNumber.class] && [value length] == [count unsignedIntegerValue] && [value length] <= 4000;
-    return [value substringToIndex:MIN([value length], 4000)];
+    *complete = [count isKindOfClass:NSNumber.class] && [value length] == [count unsignedIntegerValue] && [value length] <= TextLimit;
+    return [value substringToIndex:MIN([value length], TextLimit)];
 }
 
 static NSString *AXContext(AXUIElementRef focus, AXUIElementRef window, BOOL canCapture, BOOL *coversContent, NSMutableDictionary *trace) {
@@ -132,7 +136,7 @@ static NSString *AXContext(AXUIElementRef focus, AXUIElementRef window, BOOL can
     CFAbsoluteTime deadline = CFAbsoluteTimeGetCurrent() + (canCapture ? 0.04 : 0.12);
     *coversContent = NO;
     NSUInteger visited = 0;
-    for (NSUInteger index = 0; index < queue.count && text.length < 4000; index++) {
+    for (NSUInteger index = 0; index < queue.count && text.length < TextLimit; index++) {
         if (CFAbsoluteTimeGetCurrent() > deadline || visited >= 192) break;
         id object = queue[index];
         if ([seen containsObject:object]) continue;
@@ -145,9 +149,9 @@ static NSString *AXContext(AXUIElementRef focus, AXUIElementRef window, BOOL can
         NSString *part = BoundedText(element, &complete);
         if (part.length) {
             if ([Attribute(element, kAXRoleAttribute) isEqual:@"AXTextArea"] &&
-                CoversWindow(frame, windowFrame, complete) && text.length + part.length <= 4000) *coversContent = YES;
-            [text appendString:[part substringToIndex:MIN(part.length, 4000 - text.length)]];
-            if (text.length < 4000) [text appendString:@"\n"];
+                CoversWindow(frame, windowFrame, complete) && text.length + part.length <= TextLimit) *coversContent = YES;
+            [text appendString:[part substringToIndex:MIN(part.length, TextLimit - text.length)]];
+            if (text.length < TextLimit) [text appendString:@"\n"];
             if (*coversContent) break;
         }
         if (queue.count < 256) {
@@ -198,7 +202,7 @@ static NSArray *Recognize(CGImageRef image, NSMutableDictionary *trace) {
         VNRecognizedText *candidate = [observation topCandidates:1].firstObject;
         if (candidate && lines.count < 128) [lines addObject:@{@"text": candidate.string, @"confidence": @(candidate.confidence), @"accepted": @(candidate.confidence >= 0.5), @"bounds": @[@(observation.boundingBox.origin.x), @(observation.boundingBox.origin.y), @(observation.boundingBox.size.width), @(observation.boundingBox.size.height)]}];
         if (candidate.confidence < 0.5 || !candidate.string) continue;
-        if (text.length + candidate.string.length > 4000) break;
+        if (text.length + candidate.string.length > TextLimit) break;
         [text appendFormat:@"%@\n", candidate.string];
     }
     if (trace) { trace[@"ocrLines"] = lines; trace[@"ocrMode"] = @"fast"; trace[@"confidenceThreshold"] = @0.5; trace[@"boundsOrigin"] = @"bottom-left-normalized"; }
