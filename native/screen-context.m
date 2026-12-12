@@ -190,11 +190,16 @@ static NSArray *MergeNames(NSArray *first, NSArray *second) {
     return result;
 }
 
-static NSArray *Recognize(CGImageRef image, NSMutableDictionary *trace) {
+// Fast mode misreads small text ("commands" as "coThMands"), and the misreads
+// look like code names, so they crowd out real terms and can replace correct
+// words. Accurate mode reads the same pixels correctly in about the same
+// time, but its first request after a cold system cache can take a minute
+// while the model compiles. Use it only after a background request finished.
+static atomic_bool accurateReady;
+
+static NSArray *RecognizeAt(CGImageRef image, BOOL accurate, NSMutableDictionary *trace) {
     VNRecognizeTextRequest *request = [VNRecognizeTextRequest new];
-    // Predictable startup: fast avoids accurate-mode's observed ANE compilation
-    // stall. Keep readable window pixels instead of shrinking a whole display.
-    request.recognitionLevel = VNRequestTextRecognitionLevelFast;
+    request.recognitionLevel = accurate ? VNRequestTextRecognitionLevelAccurate : VNRequestTextRecognitionLevelFast;
     request.usesLanguageCorrection = NO;
     request.preferBackgroundProcessing = YES;
     VNImageRequestHandler *handler = [[VNImageRequestHandler alloc] initWithCGImage:image options:@{}];
@@ -208,8 +213,42 @@ static NSArray *Recognize(CGImageRef image, NSMutableDictionary *trace) {
         if (text.length + candidate.string.length > TextLimit) break;
         [text appendFormat:@"%@\n", candidate.string];
     }
-    if (trace) { trace[@"ocrLines"] = lines; trace[@"ocrMode"] = @"fast"; trace[@"confidenceThreshold"] = @0.5; trace[@"boundsOrigin"] = @"bottom-left-normalized"; }
+    if (trace) { trace[@"ocrLines"] = lines; trace[@"ocrMode"] = accurate ? @"accurate" : @"fast"; trace[@"confidenceThreshold"] = @0.5; trace[@"boundsOrigin"] = @"bottom-left-normalized"; }
     return ExtractNames(text, trace);
+}
+
+static NSArray *Recognize(CGImageRef image, NSMutableDictionary *trace) {
+    return RecognizeAt(image, atomic_load(&accurateReady), trace);
+}
+
+// Fixed text, drawn here. Reads no screen. A blank image would stop at text
+// detection and never load the recognition model.
+static CGImageRef CreateFixtureImage(NSString *text, NSInteger width, NSInteger height, CGFloat fontSize) {
+    NSBitmapImageRep *bitmap = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:width pixelsHigh:height bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES isPlanar:NO colorSpaceName:NSDeviceRGBColorSpace bytesPerRow:0 bitsPerPixel:0];
+    NSGraphicsContext *context = [NSGraphicsContext graphicsContextWithBitmapImageRep:bitmap];
+    if (!context) return NULL;
+    [NSGraphicsContext saveGraphicsState];
+    [NSGraphicsContext setCurrentContext:context];
+    [[NSColor whiteColor] setFill]; NSRectFill(NSMakeRect(0, 0, width, height));
+    [text drawInRect:NSMakeRect(24, 24, width - 48, height - 48) withAttributes:@{NSFontAttributeName: [NSFont systemFontOfSize:fontSize], NSForegroundColorAttributeName: NSColor.blackColor}];
+    [NSGraphicsContext restoreGraphicsState];
+    return CGImageRetain(bitmap.CGImage);
+}
+
+// Runs apart from the capture queue: a capture never waits for this, it uses
+// fast mode until this finishes.
+static void WarmAccurateRecognition(void) {
+    static atomic_flag started = ATOMIC_FLAG_INIT;
+    if (atomic_flag_test_and_set(&started)) return;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+        @autoreleasepool {
+            CGImageRef image = CreateFixtureImage(@"Review collect_hits in TypeScript.", 640, 96, 21);
+            if (!image) return;
+            NSArray *terms = RecognizeAt(image, YES, nil);
+            CGImageRelease(image);
+            if (terms.count) atomic_store(&accurateReady, true);
+        }
+    });
 }
 
 // A separate debug event follows the normal result. PNG encoding cannot delay
@@ -442,6 +481,7 @@ static void Capture(NSString *identifier, pid_t pid, unsigned int generation, BO
 
 int SpokeContextDaemon(void) {
     dispatch_queue_t queue = dispatch_queue_create("com.spoke.local-context", dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_UTILITY, 0));
+    WarmAccurateRecognition();
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
         char *line = NULL; size_t capacity = 0; ssize_t length;
         while ((length = getline(&line, &capacity, stdin)) > 0) {
