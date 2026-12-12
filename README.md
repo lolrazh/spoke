@@ -155,9 +155,13 @@ error instead of silently behaving as if boosting worked. Details and measured
 limits are in [the decoder report](docs/parakeet-word-boosting-2026-11-14.md).
 Learning skips protected fields, unsupported AX fields, and documents whose
 initial text exceeds 4096 characters. Paste still works without learning.
-OCR uses Vision's fast path; name coverage depends on the language and app.
+OCR uses Vision's accurate path once a background request has warmed it, and
+the fast path until then; name coverage depends on the language and app.
+Up to 16000 characters of window text are read, so a full terminal or editor
+window needs no screenshot when Accessibility exposes its text.
 Name extraction combines Apple's person/place/organization tags with rules
-for product identifiers, including `DFlash2`. Identifiers take priority over
+for product identifiers, including `DFlash2`, and names joined by underscores
+such as `collect_hits`. Identifiers take priority over
 generic name tags and plain acronyms when the 24-term limit is reached.
 Numbered identifiers match their complete spoken spelling (`D flash two`).
 One letter in an uppercase numbered acronym can be corrected (`NBFP4` to
