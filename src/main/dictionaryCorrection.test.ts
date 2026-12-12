@@ -273,6 +273,36 @@ describe("main/dictionaryCorrection decoder-owned entries", () => {
   });
 });
 
+describe("main/dictionaryCorrection underscore names", () => {
+  const terms = ["collect_hits", "FORMS_WEBHOOK_URL", "NEXT_PUBLIC_API_URL", "canvasController", "Vercel"];
+
+  it("joins the spoken words of an underscore name", () => {
+    expect(correctTranscript("how many lines does collect hits?", terms)).toBe("how many lines does collect_hits?");
+    expect(correctTranscript("What is Form's webhook URL?", terms)).toBe("What is FORMS_WEBHOOK_URL?");
+    expect(correctTranscript("check the next public API URL", terms)).toBe("check the NEXT_PUBLIC_API_URL");
+  });
+
+  it("keeps the exact casing at the start of a sentence", () => {
+    expect(correctTranscript("Collect hits.", terms)).toBe("collect_hits.");
+  });
+
+  it("understands a spoken underscore", () => {
+    expect(correctTranscript("a function called collect underscore hits which", terms)).toBe("a function called collect_hits which");
+    expect(correctTranscript("set forms underscore webhook underscore URL in Vercel", terms)).toBe("set FORMS_WEBHOOK_URL in Vercel");
+  });
+
+  it("leaves a spoken underscore alone when no underscore name matches", () => {
+    expect(correctTranscript("add an underscore before the name", terms)).toBe("add an underscore before the name");
+    expect(correctTranscript("canvas underscore controller", terms)).toBe("canvas underscore controller");
+    expect(correctTranscript("collect underscore", terms)).toBe("collect underscore");
+  });
+
+  it("does not join the parts when other words sit between them", () => {
+    expect(correctTranscript("we collect a lot of hits", terms)).toBe("we collect a lot of hits");
+    expect(correctTranscript("the forms have a URL", terms)).toBe("the forms have a URL");
+  });
+});
+
 describe("main/dictionaryCorrection isDictionaryWord", () => {
   it("matches a dictionary word case-insensitively", () => {
     expect(isDictionaryWord("sandheep", ["Sandheep"])).toBe(true);

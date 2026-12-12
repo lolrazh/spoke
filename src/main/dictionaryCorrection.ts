@@ -27,6 +27,7 @@ subtlexWords.length = 0;
 
 const WORD_SPAN = /[\p{L}\p{N}']+/gu;
 const PHRASE_GAP = /^[\p{Zs}\t&+/-]*$/u;
+const SPOKEN_UNDERSCORE = /^underscores?$/iu;
 
 type PhraseKey = { entry: string; key: string };
 
@@ -254,7 +255,9 @@ function bestFrom(
 // capital rather than downcasing a sentence start or a proper noun the model
 // already got right.
 function matchCasing(entry: string, stem: string): string {
-  if (entry !== entry.toLowerCase()) return entry;
+  // A name joined by underscores is code: keep it exactly, even when it
+  // starts a sentence.
+  if (entry !== entry.toLowerCase() || entry.includes("_")) return entry;
   if (/^\p{Lu}/u.test(stem)) {
     return entry.charAt(0).toUpperCase() + entry.slice(1);
   }
@@ -562,11 +565,22 @@ export function correctTranscript(
       | { count: number; end: number; match: PhraseMatch; source: string }
       | undefined;
 
+    // "collect underscore hits" names collect_hits. The spoken joins do not
+    // count toward the phrase length, and only an entry written with
+    // underscores can match them.
+    const baseCount = /^[A-Z]$/u.test(first[0]) ? 9 : MAX_PHRASE_TOKENS;
+    const joinsAhead = tokens
+      .slice(tokenIndex + 1, tokenIndex + 2 * MAX_PHRASE_TOKENS - 1)
+      .filter((token) => SPOKEN_UNDERSCORE.test(token[0])).length;
     const maxCount = index.phraseKeys.length
-      ? Math.min(/^[A-Z]$/u.test(first[0]) ? 9 : MAX_PHRASE_TOKENS, tokens.length - tokenIndex)
+      ? Math.min(Math.max(baseCount, MAX_PHRASE_TOKENS + joinsAhead), tokens.length - tokenIndex)
       : 1;
     for (let count = maxCount; count >= 2; count--) {
       const span = tokens.slice(tokenIndex, tokenIndex + count);
+      const parts = span.filter((token) => !SPOKEN_UNDERSCORE.test(token[0]));
+      const joined = parts.length < span.length && parts.length >= 2 &&
+        parts[0] === span[0] && parts[parts.length - 1] === span[span.length - 1];
+      if (count > baseCount && !joined) continue;
       let gapsAllowed = true;
       for (let offset = 1; offset < span.length; offset++) {
         const previous = span[offset - 1];
@@ -585,13 +599,18 @@ export function correctTranscript(
       );
       const key = normalizePhrase(source);
       if (key.length < MIN_TOKEN_LENGTH) continue;
+      const joinedKey = joined ? normalizePhrase(parts.map((token) => token[0]).join(" ")) : "";
+      const joinedMatch = joined
+        ? unambiguousPhrase(scorePhraseCandidates((index.phraseCanonical.get(joinedKey) ?? []).filter((candidate) => candidate.entry.includes("_")), joinedKey, 1), "exact-phrase")
+        : null;
+      if (count > baseCount && !joinedMatch) continue;
       // Spoken digits are allowed only for a complete, exact vocabulary entry.
       // Do not feed this key into phonetic matching: that can swallow neighbors.
       const identifierKey = identifierSpellingKey(source);
       const digitMatch = /\d/u.test(identifierKey) && identifierKey !== key
         ? unambiguousPhrase(scorePhraseCandidates(index.phraseCanonical.get(identifierKey) ?? [], identifierKey, 1), "exact-phrase")
         : null;
-      const match = digitMatch ?? findPhraseMatch(key, index) ?? findSpokenInitialMatch(source, identifierKey, index) ?? findSpelledAcronymMatch(source, index);
+      const match = joinedMatch ?? digitMatch ?? findPhraseMatch(key, index) ?? findSpokenInitialMatch(source, identifierKey, index) ?? findSpelledAcronymMatch(source, index);
       // A hinted entry may only replace its own spelling in another case.
       const ownedMatch = !!match && owned.has(match.entry.toLowerCase()) &&
         source.toLowerCase() !== match.entry.toLowerCase();
