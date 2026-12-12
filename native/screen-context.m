@@ -66,11 +66,14 @@ static NSArray<NSString *> *ExtractNames(NSString *text, NSMutableDictionary *tr
     // distinctive mixed-case identifiers, acronyms, and letter/digit product names.
     // NLTagger labels DFlash2 as OtherWord. Require a capital letter so units
     // such as 32px and ordinary lowercase tokens do not become product hints.
-    NSRegularExpression *tokens = [NSRegularExpression regularExpressionWithPattern:@"\\b(?:[\\p{Lu}]{2,12}|[\\p{L}]*\\p{Ll}\\p{Lu}[\\p{L}]*[0-9]*|[\\p{Lu}]{2,}[\\p{Ll}][\\p{L}]*|\\p{Lu}[\\p{L}]*[0-9]+|[A-Z]{2,}[0-9]+[a-z]+|[A-Z][A-Z0-9]*[0-9][A-Z0-9]*)\\b" options:0 error:nil];
+    // Names joined by underscores (collect_hits, FORMS_WEBHOOK_URL) are code
+    // in any casing. An underscore counts as a word character, so the other
+    // patterns cannot match a piece of one.
+    NSRegularExpression *tokens = [NSRegularExpression regularExpressionWithPattern:@"\\b(?:[\\p{L}][\\p{L}0-9]*(?:_[\\p{L}0-9]+)+|[\\p{Lu}]{2,12}|[\\p{L}]*\\p{Ll}\\p{Lu}[\\p{L}]*[0-9]*|[\\p{Lu}]{2,}[\\p{Ll}][\\p{L}]*|\\p{Lu}[\\p{L}]*[0-9]+|[A-Z]{2,}[0-9]+[a-z]+|[A-Z][A-Z0-9]*[0-9][A-Z0-9]*)\\b" options:0 error:nil];
     for (NSTextCheckingResult *match in [tokens matchesInString:text options:0 range:NSMakeRange(0, text.length)]) {
         NSString *term = [text substringWithRange:match.range];
         if ([@[@"KB", @"MB", @"GB", @"TB", @"PX"] containsObject:term]) continue;
-        BOOL acronym = [term isEqual:term.uppercaseString] && [term rangeOfCharacterFromSet:NSCharacterSet.decimalDigitCharacterSet].location == NSNotFound;
+        BOOL acronym = [term isEqual:term.uppercaseString] && ![term containsString:@"_"] && [term rangeOfCharacterFromSet:NSCharacterSet.decimalDigitCharacterSet].location == NSNotFound;
         [(acronym ? acronyms : identifiers) addObject:term];
         if (rules.count < 128) [rules addObject:term];
     }

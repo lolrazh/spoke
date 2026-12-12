@@ -24,6 +24,17 @@ int main(void) {
         for (NSString *name in names) {
             NSCAssert([SpokeContextNames([NSString stringWithFormat:@"Use %@ for this project.", name]) containsObject:name], @"Missing identifier: %@", name);
         }
+        for (NSString *name in @[@"collect_hits", @"FORMS_WEBHOOK_URL", @"max_tokens2", @"NEXT_PUBLIC_API_URL"]) {
+            NSArray *found = SpokeContextNames([NSString stringWithFormat:@"The code (%@) is missing, so set %@.", name, name]);
+            NSCAssert([found containsObject:name], @"Missing underscore name: %@", name);
+        }
+        NSArray *joined = SpokeContextNames(@"FORMS_WEBHOOK_URL is missing.");
+        NSCAssert(![joined containsObject:@"FORMS"] && ![joined containsObject:@"URL"], @"Do not split an underscore name into acronyms");
+        NSCAssert(SpokeContextNames(@"an _emphasised_ word, a trailing_ one and a plain one").count == 0, @"Stray underscores are not names");
+        NSMutableString *tall = [NSMutableString string];
+        while (tall.length < 9000) [tall appendString:@"the build finished and the tests passed again today\n"];
+        [tall appendString:@"Then call collect_hits."];
+        NSCAssert([SpokeContextNames(tall) containsObject:@"collect_hits"], @"Read the lower part of a full window");
         NSArray *ordinary = SpokeContextNames(@"Use 32px and 128mb for the 2026 report.");
         for (NSString *name in @[@"32px", @"128mb", @"2026"])
             NSCAssert(![ordinary containsObject:name], @"Unit/number must not be an identifier: %@", name);
