@@ -157,6 +157,9 @@ Learning skips protected fields, unsupported AX fields, and documents whose
 initial text exceeds 4096 characters. Paste still works without learning.
 OCR uses Vision's accurate path once a background request has warmed it, and
 the fast path until then; name coverage depends on the language and app.
+macOS deletes the compiled accurate model when the disk runs low. A failed
+accurate read falls back to the fast path, and the capture worker is replaced
+between dictations so the model compiles again, at most once an hour.
 Up to 16000 characters of window text are read, so a full terminal or editor
 window needs no screenshot when Accessibility exposes its text.
 Name extraction combines Apple's person/place/organization tags with rules
