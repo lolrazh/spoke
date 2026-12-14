@@ -31,6 +31,13 @@ int main(void) {
         NSArray *joined = SpokeContextNames(@"FORMS_WEBHOOK_URL is missing.");
         NSCAssert(![joined containsObject:@"FORMS"] && ![joined containsObject:@"URL"], @"Do not split an underscore name into acronyms");
         NSCAssert(SpokeContextNames(@"an _emphasised_ word, a trailing_ one and a plain one").count == 0, @"Stray underscores are not names");
+        NSArray *hyphens = SpokeContextNames(@"Restore nemotron-dictation-trial and ~/.codex/worktrees/context-consistency, then open native/screen-context.m on codex/marble-site.");
+        for (NSString *name in @[@"nemotron-dictation-trial", @"context-consistency", @"screen-context", @"marble-site"])
+            NSCAssert([hyphens containsObject:name], @"Missing hyphen name: %@", name);
+        NSArray *prose = SpokeContextNames(@"Run a type-check, then double-click the speech-to-text demo side-by-side with a draft-then-ready write-up, e-filing and --no-verify-ssl.");
+        NSCAssert(prose.count == 0, @"Hyphenated English is not a name");
+        NSArray *pieces = SpokeContextNames(@"Check NEXT-API-docs and codex/Spoke-HelperTool today.");
+        NSCAssert([pieces isEqual:(@[@"NEXT-API-docs", @"Spoke-HelperTool"])], @"Do not split a hyphen name into its pieces");
         NSMutableString *tall = [NSMutableString string];
         while (tall.length < 9000) [tall appendString:@"the build finished and the tests passed again today\n"];
         [tall appendString:@"Then call collect_hits."];

@@ -37,8 +37,43 @@ static CGRect ElementFrame(AXUIElementRef element) {
     return (CGRect){p, s};
 }
 
+// Names joined by hyphens (nemotron-dictation-trial) are branches, folders and
+// packages, but most hyphenated text on a screen is ordinary English
+// (double-click, speech-to-text). Keep one only with proof that it is a name:
+// three or more parts, or a place in a path. A part such as "to" marks a phrase.
+static NSArray<NSValue *> *HyphenNames(NSString *text) {
+    static NSRegularExpression *pattern;
+    static NSSet<NSString *> *phraseWords;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        pattern = [NSRegularExpression regularExpressionWithPattern:@"(?<![\\p{L}0-9_-])\\p{L}[\\p{L}0-9]*(?:-[\\p{L}0-9]+){1,4}(?![\\p{L}0-9_-])" options:0 error:nil];
+        phraseWords = [NSSet setWithArray:[@"a an and as at by for from in is no not of off on or out per than the then to up versus vs with" componentsSeparatedByString:@" "]];
+    });
+    NSMutableArray<NSValue *> *found = [NSMutableArray array];
+    NSCharacterSet *letters = NSCharacterSet.letterCharacterSet;
+    for (NSTextCheckingResult *match in [pattern matchesInString:text options:0 range:NSMakeRange(0, text.length)]) {
+        NSRange range = match.range;
+        NSArray<NSString *> *parts = [[text substringWithRange:range] componentsSeparatedByString:@"-"];
+        BOOL inPath = (range.location > 0 && [text characterAtIndex:range.location - 1] == '/') ||
+            (NSMaxRange(range) < text.length && [text characterAtIndex:NSMaxRange(range)] == '/');
+        BOOL name = parts.count >= 3 || inPath;
+        for (NSString *part in parts) {
+            BOOL word = [part rangeOfCharacterFromSet:letters].location != NSNotFound;
+            if (word && (part.length < 2 || [phraseWords containsObject:part.lowercaseString])) name = NO;
+        }
+        if (name) [found addObject:[NSValue valueWithRange:range]];
+    }
+    return found;
+}
+
 static NSArray<NSString *> *ExtractNames(NSString *text, NSMutableDictionary *trace) {
     if (text.length > TextLimit) text = [text substringToIndex:TextLimit];
+    NSArray<NSValue *> *hyphenNames = HyphenNames(text);
+    // A piece of a hyphen name is not a name of its own.
+    BOOL (^insideHyphenName)(NSRange) = ^BOOL(NSRange range) {
+        for (NSValue *name in hyphenNames) if (NSLocationInRange(range.location, name.rangeValue)) return YES;
+        return NO;
+    };
     NSMutableArray<NSString *> *names = [NSMutableArray array];
     NSMutableArray<NSString *> *tagged = [NSMutableArray array];
     NSMutableArray<NSString *> *identifiers = [NSMutableArray array];
@@ -60,7 +95,7 @@ static NSArray<NSString *> *ExtractNames(NSString *text, NSMutableDictionary *tr
                      usingBlock:^(NLTag tag, NSRange range, BOOL *stop) {
         BOOL selected = [tag isEqual:NLTagPersonalName] || [tag isEqual:NLTagPlaceName] || [tag isEqual:NLTagOrganizationName];
         if (tags && tags.count < 256) [tags addObject:@{@"text": [text substringWithRange:range], @"tag": tag ?: @"Other", @"selected": @(selected)}];
-        if (selected && tagged.count < 128) [tagged addObject:[text substringWithRange:range]];
+        if (selected && tagged.count < 128 && !insideHyphenName(range)) [tagged addObject:[text substringWithRange:range]];
     }];
     // NLTagger does not reliably know product names and code symbols. Keep
     // distinctive mixed-case identifiers, acronyms, and letter/digit product names.
@@ -70,10 +105,17 @@ static NSArray<NSString *> *ExtractNames(NSString *text, NSMutableDictionary *tr
     // in any casing. An underscore counts as a word character, so the other
     // patterns cannot match a piece of one.
     NSRegularExpression *tokens = [NSRegularExpression regularExpressionWithPattern:@"\\b(?:[\\p{L}][\\p{L}0-9]*(?:_[\\p{L}0-9]+)+|[\\p{Lu}]{2,12}|[\\p{L}]*\\p{Ll}\\p{Lu}[\\p{L}]*[0-9]*|[\\p{Lu}]{2,}[\\p{Ll}][\\p{L}]*|\\p{Lu}[\\p{L}]*[0-9]+|[A-Z]{2,}[0-9]+[a-z]+|[A-Z][A-Z0-9]*[0-9][A-Z0-9]*)\\b" options:0 error:nil];
-    for (NSTextCheckingResult *match in [tokens matchesInString:text options:0 range:NSMakeRange(0, text.length)]) {
-        NSString *term = [text substringWithRange:match.range];
+    // Hyphen names and the other identifiers keep the order they have on screen.
+    NSMutableArray<NSValue *> *matches = [hyphenNames mutableCopy];
+    for (NSTextCheckingResult *match in [tokens matchesInString:text options:0 range:NSMakeRange(0, text.length)])
+        if (!insideHyphenName(match.range)) [matches addObject:[NSValue valueWithRange:match.range]];
+    [matches sortUsingComparator:^NSComparisonResult(NSValue *a, NSValue *b) {
+        return [@(a.rangeValue.location) compare:@(b.rangeValue.location)];
+    }];
+    for (NSValue *match in matches) {
+        NSString *term = [text substringWithRange:match.rangeValue];
         if ([@[@"KB", @"MB", @"GB", @"TB", @"PX"] containsObject:term]) continue;
-        BOOL acronym = [term isEqual:term.uppercaseString] && ![term containsString:@"_"] && [term rangeOfCharacterFromSet:NSCharacterSet.decimalDigitCharacterSet].location == NSNotFound;
+        BOOL acronym = [term isEqual:term.uppercaseString] && ![term containsString:@"_"] && ![term containsString:@"-"] && [term rangeOfCharacterFromSet:NSCharacterSet.decimalDigitCharacterSet].location == NSNotFound;
         [(acronym ? acronyms : identifiers) addObject:term];
         if (rules.count < 128) [rules addObject:term];
     }
