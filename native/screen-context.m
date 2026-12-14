@@ -197,13 +197,19 @@ static NSArray *MergeNames(NSArray *first, NSArray *second) {
 // while the model compiles. Use it only after a background request finished.
 static atomic_bool accurateReady;
 
+// Returns nil when the request itself failed, so the caller can tell a
+// failed read from a screen without names.
 static NSArray *RecognizeAt(CGImageRef image, BOOL accurate, NSMutableDictionary *trace) {
     VNRecognizeTextRequest *request = [VNRecognizeTextRequest new];
     request.recognitionLevel = accurate ? VNRequestTextRecognitionLevelAccurate : VNRequestTextRecognitionLevelFast;
     request.usesLanguageCorrection = NO;
     request.preferBackgroundProcessing = YES;
     VNImageRequestHandler *handler = [[VNImageRequestHandler alloc] initWithCGImage:image options:@{}];
-    if (![handler performRequests:@[request] error:nil]) return @[];
+    NSError *error = nil;
+    if (![handler performRequests:@[request] error:&error]) {
+        if (trace) trace[@"ocrError"] = @{@"mode": accurate ? @"accurate" : @"fast", @"description": error.localizedDescription ?: @"unknown"};
+        return nil;
+    }
     NSMutableString *text = [NSMutableString string];
     NSMutableArray *lines = trace ? [NSMutableArray array] : nil;
     for (VNRecognizedTextObservation *observation in request.results) {
@@ -215,10 +221,6 @@ static NSArray *RecognizeAt(CGImageRef image, BOOL accurate, NSMutableDictionary
     }
     if (trace) { trace[@"ocrLines"] = lines; trace[@"ocrMode"] = accurate ? @"accurate" : @"fast"; trace[@"confidenceThreshold"] = @0.5; trace[@"boundsOrigin"] = @"bottom-left-normalized"; }
     return ExtractNames(text, trace);
-}
-
-static NSArray *Recognize(CGImageRef image, NSMutableDictionary *trace) {
-    return RecognizeAt(image, atomic_load(&accurateReady), trace);
 }
 
 // Fixed text, drawn here. Reads no screen. A blank image would stop at text
@@ -249,6 +251,19 @@ static void WarmAccurateRecognition(void) {
             if (terms.count) atomic_store(&accurateReady, true);
         }
     });
+}
+
+// macOS deletes its compiled recognition model when the disk runs low, also
+// while this process runs. Every accurate request then fails, and only a new
+// process compiles the model again. Read this screenshot in fast mode, stay
+// in fast mode, and tell the app so it can start a new worker.
+static NSArray *Recognize(CGImageRef image, NSMutableDictionary *trace) {
+    if (atomic_load(&accurateReady)) {
+        NSArray *terms = RecognizeAt(image, YES, trace);
+        if (terms) return terms;
+        if (atomic_exchange(&accurateReady, false)) { puts("{\"event\":\"accurate-failed\"}"); fflush(stdout); }
+    }
+    return RecognizeAt(image, NO, trace) ?: @[];
 }
 
 // A separate debug event follows the normal result. PNG encoding cannot delay
