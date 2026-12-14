@@ -273,6 +273,24 @@ describe("main/dictionaryCorrection decoder-owned entries", () => {
   });
 });
 
+describe("main/dictionaryCorrection hyphen names", () => {
+  const terms = ["nemotron-dictation-trial", "context-consistency", "Spoke"];
+
+  it("joins the spoken words of a hyphen name", () => {
+    expect(correctTranscript("restore the nemotron dictation trial folder", terms)).toBe("restore the nemotron-dictation-trial folder");
+    expect(correctTranscript("I also said context consistency.", terms)).toBe("I also said context-consistency.");
+  });
+
+  it("joins a misheard hyphen name", () => {
+    expect(correctTranscript("I just said, nemo-tran dictation trial and", terms)).toBe("I just said, nemotron-dictation-trial and");
+  });
+
+  it("leaves the same words alone when they are apart", () => {
+    expect(correctTranscript("we need more consistency in the context here", terms)).toBe("we need more consistency in the context here");
+    expect(correctTranscript("the dictation trial went well", terms)).toBe("the dictation trial went well");
+  });
+});
+
 describe("main/dictionaryCorrection underscore names", () => {
   const terms = ["collect_hits", "FORMS_WEBHOOK_URL", "NEXT_PUBLIC_API_URL", "canvasController", "Vercel"];
 
