@@ -164,7 +164,11 @@ Up to 16000 characters of window text are read, so a full terminal or editor
 window needs no screenshot when Accessibility exposes its text.
 Name extraction combines Apple's person/place/organization tags with rules
 for product identifiers, including `DFlash2`, and names joined by underscores
-such as `collect_hits`. Identifiers take priority over
+such as `collect_hits`. A name joined by hyphens counts only with three or
+more parts (`nemotron-dictation-trial`) or inside a path
+(`worktrees/context-consistency`), and never with a part such as `to`, so
+ordinary hyphenated English (`double-click`, `speech-to-text`) is left out.
+Identifiers take priority over
 generic name tags and plain acronyms when the 24-term limit is reached.
 Numbered identifiers match their complete spoken spelling (`D flash two`).
 One letter in an uppercase numbered acronym can be corrected (`NBFP4` to
