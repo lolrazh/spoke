@@ -237,8 +237,11 @@ static CGImageRef CreateFixtureImage(NSString *text, NSInteger width, NSInteger 
     return CGImageRetain(bitmap.CGImage);
 }
 
+static void ReportAccurateFailure(void) { puts("{\"event\":\"accurate-failed\"}"); fflush(stdout); }
+
 // Runs apart from the capture queue: a capture never waits for this, it uses
-// fast mode until this finishes.
+// fast mode until this finishes. Only the capture daemon calls this, so the
+// failure report goes to the app.
 static void WarmAccurateRecognition(void) {
     static atomic_flag started = ATOMIC_FLAG_INIT;
     if (atomic_flag_test_and_set(&started)) return;
@@ -249,6 +252,7 @@ static void WarmAccurateRecognition(void) {
             NSArray *terms = RecognizeAt(image, YES, nil);
             CGImageRelease(image);
             if (terms.count) atomic_store(&accurateReady, true);
+            else ReportAccurateFailure();
         }
     });
 }
@@ -261,7 +265,7 @@ static NSArray *Recognize(CGImageRef image, NSMutableDictionary *trace) {
     if (atomic_load(&accurateReady)) {
         NSArray *terms = RecognizeAt(image, YES, trace);
         if (terms) return terms;
-        if (atomic_exchange(&accurateReady, false)) { puts("{\"event\":\"accurate-failed\"}"); fflush(stdout); }
+        if (atomic_exchange(&accurateReady, false)) ReportAccurateFailure();
     }
     return RecognizeAt(image, NO, trace) ?: @[];
 }

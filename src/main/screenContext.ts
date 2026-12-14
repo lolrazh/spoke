@@ -14,17 +14,17 @@ let retryAfter = 0;
 const DEADLINE_MS = 8000;
 // macOS deletes the compiled model for accurate screenshot reading when the
 // disk runs low, and only a new process compiles it again. The worker reports
-// the failed read and keeps going in fast mode. Replace it between
-// dictations. Each new worker compiles the model again, which takes about
-// half a minute of background work, so do this at most once an hour: while
-// the disk stays low the model is deleted again within minutes.
+// a failed read, or a failed first attempt, and keeps going in fast mode.
+// Replace it between dictations. Each new worker compiles the model again,
+// which takes about half a minute of background work, so do this at most
+// once an hour: while the disk stays low the model is deleted again within
+// minutes. A request inside that hour waits for the first dictation after it.
 const REPLACE_GAP_MS = 60 * 60_000;
 let replaceRequested = false;
 let replacedAt = Number.NEGATIVE_INFINITY;
 
 function replaceWorkerWhenIdle(): void {
   if (!replaceRequested || screenContextSession.active) return;
-  replaceRequested = false;
   if (Date.now() - replacedAt < REPLACE_GAP_MS) return;
   replacedAt = Date.now();
   console.info("[Context] Replacing the capture worker after a failed accurate read");
