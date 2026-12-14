@@ -144,6 +144,31 @@ describe.runIf(process.platform === "darwin")("context helper deadlines", () => 
     expect(session.read("b")).toEqual(["DFlash2"]);
     service.stopScreenContext();
   });
+  it("replaces a worker whose accurate read failed once the dictation is over", async () => {
+    const { worker, nextWorker, service, session } = await setup();
+    service.beginScreenContext("a");
+    worker.stdout.emit("data", '{"event":"accurate-failed"}\n');
+    worker.stdout.emit("data", JSON.stringify({ id: "a", status: "ready", terms: ["KoinX"] }) + "\n");
+    expect(session.read("a")).toEqual(["KoinX"]);
+    expect(worker.kill).not.toHaveBeenCalled();
+    service.endScreenContext("a");
+    expect(worker.kill).toHaveBeenCalledWith("SIGKILL");
+    expect(mocks.spawn).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(nextWorker.stdin.read().toString())).toEqual({ command: "warm" });
+    service.stopScreenContext();
+  });
+  it("replaces an idle worker at once, and not again within the hour", async () => {
+    const { worker, nextWorker, service } = await setup();
+    service.prewarmScreenContext();
+    worker.stdout.emit("data", '{"event":"accurate-failed"}\n');
+    expect(worker.kill).toHaveBeenCalledWith("SIGKILL");
+    expect(mocks.spawn).toHaveBeenCalledTimes(2);
+    vi.advanceTimersByTime(59 * 60_000);
+    nextWorker.stdout.emit("data", '{"event":"accurate-failed"}\n');
+    expect(nextWorker.kill).not.toHaveBeenCalled();
+    expect(mocks.spawn).toHaveBeenCalledTimes(2);
+    service.stopScreenContext();
+  });
   it("backs off only after an unexpected worker failure", async () => {
     const { worker, service } = await setup();
     service.beginScreenContext("a");

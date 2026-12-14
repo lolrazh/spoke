@@ -12,6 +12,25 @@ let retryAfter = 0;
 // Bound capture work. Prompt creation and final correction use only results
 // already available; this deadline never extends decode or paste time.
 const DEADLINE_MS = 8000;
+// macOS deletes the compiled model for accurate screenshot reading when the
+// disk runs low, and only a new process compiles it again. The worker reports
+// the failed read and keeps going in fast mode. Replace it between
+// dictations. Each new worker compiles the model again, which takes about
+// half a minute of background work, so do this at most once an hour: while
+// the disk stays low the model is deleted again within minutes.
+const REPLACE_GAP_MS = 60 * 60_000;
+let replaceRequested = false;
+let replacedAt = Number.NEGATIVE_INFINITY;
+
+function replaceWorkerWhenIdle(): void {
+  if (!replaceRequested || screenContextSession.active) return;
+  replaceRequested = false;
+  if (Date.now() - replacedAt < REPLACE_GAP_MS) return;
+  replacedAt = Date.now();
+  console.info("[Context] Replacing the capture worker after a failed accurate read");
+  stopScreenContext();
+  startWorker(true);
+}
 
 export function stopScreenContext(): void {
   clearContextVocabulary();
@@ -36,6 +55,7 @@ function startWorker(warmVision: boolean): void {
   const path = getHelperPath();
   if (!existsSync(path)) return;
   const worker = spawn(path, ["--mode=context-daemon"], { stdio: "pipe" });
+  replaceRequested = false;
   worker.stderr.resume();
   child = worker;
   let buffer = "";
@@ -51,6 +71,7 @@ function startWorker(warmVision: boolean): void {
       try {
         const result = JSON.parse(line);
         if (result.event === "warm-ready") continue;
+        if (result.event === "accurate-failed") { replaceRequested = true; replaceWorkerWhenIdle(); continue; }
         if (result.event === "debug-stage") { recordContextDebug(result.id, "capture-stage", { stage: result.stage, nativeMs: result.ms }); continue; }
         if (result.event === "debug") { recordNativeContextDebug(result.id, result); continue; }
         recordContextDebug(result.id, "capture-result", { source: result.source, status: result.status, nativeMs: result.ms, terms: result.terms });
@@ -124,4 +145,5 @@ export function endScreenContext(id: string): void {
   clearContextVocabulary();
   child?.stdin.write(JSON.stringify({ command: "cancel", id }) + "\n");
   if (pendingId === id) { stopScreenContext(); startWorker(true); }
+  replaceWorkerWhenIdle();
 }

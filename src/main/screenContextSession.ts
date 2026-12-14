@@ -8,6 +8,8 @@ export class ScreenContextSession {
 
   owns(id: string): boolean { return this.current?.id === id; }
 
+  get active(): boolean { return this.current !== null; }
+
   accept(id: string, terms: unknown): boolean {
     const current = this.current;
     if (!current || current.id !== id || current.frozen || !Array.isArray(terms)) return false;
