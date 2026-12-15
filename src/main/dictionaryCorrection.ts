@@ -21,6 +21,11 @@ const COMMON_WORDS = new Set(
     .slice(0, COMMON_WORD_LIMIT)
     .map((entry) => entry.word.toLowerCase()),
 );
+/** True for an everyday English word, in any casing. */
+export function isCommonWord(word: string): boolean {
+  return COMMON_WORDS.has(word.toLowerCase());
+}
+
 // The correction path only needs the common-word skip list. Drop the imported
 // frequency table so all entry objects can be reclaimed after initialization.
 subtlexWords.length = 0;

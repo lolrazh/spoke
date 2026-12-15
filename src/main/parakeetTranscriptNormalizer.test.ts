@@ -88,4 +88,36 @@ describe("main/parakeetTranscriptNormalizer", () => {
     expect(normalizeParakeetTranscript("")).toBe("");
     expect(normalizeParakeetTranscript("   ")).toBe("   ");
   });
+
+  it("removes a small word said twice", () => {
+    expect(normalizeParakeetTranscript("I I don't know, it it really is as as good or or better")).toBe(
+      "I don't know, it really is as good or better",
+    );
+    expect(normalizeParakeetTranscript("It it's only showing me that I I'm late")).toBe(
+      "It's only showing me that I'm late",
+    );
+    expect(normalizeParakeetTranscript("but like for like for me to get it")).toBe("But like for me to get it");
+    expect(normalizeParakeetTranscript("I uh I think so")).toBe("I think so");
+  });
+
+  it("removes a cut-off word and an article dropped for a new start", () => {
+    expect(
+      normalizeParakeetTranscript("let's just do it that way, like a it cle it clearly is faster."),
+    ).toBe("Let's just do it that way, like it clearly is faster.");
+  });
+
+  it("keeps words that are doubled on purpose", () => {
+    for (const text of [
+      "It doesn't show twenty twenty six.",
+      "I know that that is wrong.",
+      "What it is is a mess.",
+      "I log in in the morning.",
+      "Go step by step by step.",
+      "It went on and on and on.",
+      "No no, I, I mean it.",
+      "Plan A it is.",
+      "It could be told better.",
+      "We were so anxious for some reason.",
+    ]) expect(normalizeParakeetTranscript(text)).toBe(text);
+  });
 });
