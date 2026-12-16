@@ -98,6 +98,7 @@ describe("main/parakeetTranscriptNormalizer", () => {
     );
     expect(normalizeParakeetTranscript("but like for like for me to get it")).toBe("But like for me to get it");
     expect(normalizeParakeetTranscript("I uh I think so")).toBe("I think so");
+    expect(normalizeParakeetTranscript("and the and the thing is fine")).toBe("And the thing is fine");
   });
 
   it("removes a cut-off word and an article dropped for a new start", () => {
@@ -114,6 +115,7 @@ describe("main/parakeetTranscriptNormalizer", () => {
       "I log in in the morning.",
       "Go step by step by step.",
       "It went on and on and on.",
+      "Use dark and dark mode and light and light mode.",
       "No no, I, I mean it.",
       "Plan A it is.",
       "It could be told better.",

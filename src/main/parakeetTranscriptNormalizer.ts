@@ -156,9 +156,11 @@ function repairStutters(text: string): string {
         remove.add(index);
         continue;
       }
-      // "like for like for me", but not a chain such as "step by step by step".
+      // "like for like for me", but not a chain such as "step by step by step",
+      // and not "light and light mode": a word either side of "and" is ordinary.
       if (
         STUTTER_WORDS.has(word.lower) && joined(index, 4) &&
+        !((word.lower === "and" || word.lower === "or") && !STUTTER_WORDS.has(next.lower)) &&
         word.lower === words[index + 2].lower && next.lower === words[index + 3].lower &&
         !(joined(index - 1, 2) && words[index - 1].lower === next.lower) &&
         !(joined(index + 3, 2) && words[index + 4].lower === word.lower)
