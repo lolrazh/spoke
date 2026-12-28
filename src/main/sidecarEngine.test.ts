@@ -252,6 +252,26 @@ describe("sidecarEngine", () => {
       });
     });
 
+    it("passes the language through the request metadata frame", async () => {
+      const { proc, engine } = await startReadySidecar();
+      const pcm = Buffer.from([9, 9, 9, 9]);
+
+      const resultPromise = engine.transcribeLocal(pcm, undefined, "de");
+      await Promise.resolve();
+      proc.stdout.emit(
+        "data",
+        Buffer.from(
+          '{"type":"done","transcript":"hi","metrics":{"inference_ms":1}}\n',
+        ),
+      );
+      await resultPromise;
+
+      const { metadataJsonBuf } = requestFrames(proc);
+      expect(JSON.parse(metadataJsonBuf.toString("utf8"))).toEqual({
+        language: "de",
+      });
+    });
+
     it("rejects oversized requests before they reach the sidecar", async () => {
       const { engine } = await startReadySidecar();
       const thirtySecondsOfPcm16 = 30 * 16_000 * 2;

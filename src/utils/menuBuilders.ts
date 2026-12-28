@@ -22,6 +22,19 @@ export function buildMicrophoneSubmenu(
   return submenu;
 }
 
+export function buildLanguageSubmenu(
+  languages: readonly { code: string; label: string }[],
+  selectedCode: string,
+  onSelect: (code: string) => void,
+): MenuItemConstructorOptions[] {
+  return languages.map(({ code, label }) => ({
+    label,
+    type: "radio",
+    checked: code === selectedCode,
+    click: () => onSelect(code),
+  }));
+}
+
 export function buildCommonAppItems(
   openSettings: () => void,
 ): MenuItemConstructorOptions[] {

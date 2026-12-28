@@ -20,7 +20,7 @@ const mocks = vi.hoisted(() => ({
   streamingFinish: vi.fn(),
   streamingCancel: vi.fn(),
   getModelFamily: vi.fn(),
-  state: { appPreferences: {} as { vocabularyDictionary?: string[] } },
+  state: { appPreferences: {} as { vocabularyDictionary?: string[]; dictationLanguage?: string } },
 }));
 
 vi.mock("./modelManager", () => ({
@@ -113,7 +113,11 @@ describe("localSttLifecycle", () => {
     expect(mocks.spawnSidecar).toHaveBeenCalledTimes(1);
     expect(mocks.spawnSidecar).toHaveBeenCalledWith("current-model");
     expect(mocks.setAutoRestart).toHaveBeenCalledWith(true);
-    expect(mocks.transcribeLocal).toHaveBeenCalledWith(pcmBuffer, undefined);
+    expect(mocks.transcribeLocal).toHaveBeenCalledWith(
+      pcmBuffer,
+      undefined,
+      undefined,
+    );
   });
 
   it("uses the dictation's pinned model after the active selection changes", async () => {
@@ -132,7 +136,11 @@ describe("localSttLifecycle", () => {
 
     await transcribeWithLocalSidecar("current-model", pcmBuffer, prompt);
 
-    expect(mocks.transcribeLocal).toHaveBeenCalledWith(pcmBuffer, prompt);
+    expect(mocks.transcribeLocal).toHaveBeenCalledWith(
+      pcmBuffer,
+      prompt,
+      undefined,
+    );
   });
 
   it("adds the saved dictionary to the Whisper prompt", async () => {
@@ -148,6 +156,22 @@ describe("localSttLifecycle", () => {
     expect(mocks.transcribeLocal).toHaveBeenCalledWith(
       pcmBuffer,
       "Your vocabulary includes: Spoke, GitHub, MacBook Pro",
+      undefined,
+    );
+  });
+
+  it("sends the saved language when it is not English", async () => {
+    mocks.getModelFamily.mockReturnValue("cohere-nano");
+    mocks.state.appPreferences = { dictationLanguage: "de" };
+    const { transcribeWithLocalSidecar } = await importLifecycle();
+    const pcmBuffer = Buffer.from([1, 2, 3]);
+
+    await transcribeWithLocalSidecar("current-model", pcmBuffer);
+
+    expect(mocks.transcribeLocal).toHaveBeenCalledWith(
+      pcmBuffer,
+      undefined,
+      "de",
     );
   });
 
@@ -165,7 +189,11 @@ describe("localSttLifecycle", () => {
       "Your vocabulary includes: Spoke, OCRWord",
     );
 
-    expect(mocks.transcribeLocal).toHaveBeenCalledWith(pcmBuffer, undefined);
+    expect(mocks.transcribeLocal).toHaveBeenCalledWith(
+      pcmBuffer,
+      undefined,
+      undefined,
+    );
   });
 
   it("applies dictionary correction to the transcript", async () => {
@@ -272,7 +300,10 @@ describe("localSttLifecycle", () => {
       metrics: {},
     });
 
-    expect(mocks.startLocalStream).toHaveBeenCalledWith(onPartial);
+    expect(mocks.startLocalStream).toHaveBeenCalledWith(
+      onPartial,
+      undefined,
+    );
     expect(mocks.streamingPush).toHaveBeenCalledWith(Buffer.from([1, 0]));
   });
 

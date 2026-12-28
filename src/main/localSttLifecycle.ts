@@ -24,6 +24,10 @@ import { bootTimeline } from "./bootTimeline";
 import { getVocabularyDictionary } from "./vocabularyService";
 import { state } from "./windowState";
 import { buildSTTPrompt } from "../../shared/sttPrompt";
+import {
+  DEFAULT_DICTATION_LANGUAGE,
+  getDictationLanguage,
+} from "./dictationLanguage";
 import { getModelFamily } from "./localModelContract";
 import {
   normalizeTranscript,
@@ -88,6 +92,12 @@ function buildWhisperPrompt(
     basePrompt: prompt,
     extraVocab: dictionary,
   });
+}
+
+/** Language to send with a request. English is the engine default, so omit it. */
+function requestLanguage(modelId: string): string | undefined {
+  const language = getDictationLanguage(modelId);
+  return language === DEFAULT_DICTATION_LANGUAGE ? undefined : language;
 }
 
 function enqueueLifecycle<T>(operation: () => Promise<T>): Promise<T> {
@@ -398,6 +408,7 @@ export async function transcribeWithLocalSidecar(
     const result = await transcribeLocal(
       pcmBuffer,
       buildWhisperPrompt(modelId, prompt),
+      requestLanguage(modelId),
     );
     const dictionary = state.appPreferences.vocabularyDictionary ?? [];
     return {
@@ -450,7 +461,10 @@ export async function beginLocalStreamingSession(
   let sidecarSession: LocalStreamingSession;
   try {
     throwIfAborted();
-    sidecarSession = await startLocalStream(onPartial);
+    sidecarSession = await startLocalStream(
+      onPartial,
+      requestLanguage(modelId),
+    );
     if (signal?.aborted) {
       sidecarSession.cancel();
       throwIfAborted();

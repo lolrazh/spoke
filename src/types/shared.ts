@@ -8,6 +8,8 @@ export type AppPreferences = {
   showInDock?: boolean;
   autoSpace?: boolean;
   vocabularyDictionary?: string[];
+  /** Spoken language code, or "auto". Missing means English. */
+  dictationLanguage?: string;
 };
 
 export type PttTarget = "auto" | "onboarding" | "main";

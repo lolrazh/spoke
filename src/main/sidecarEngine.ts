@@ -337,6 +337,7 @@ export function abortLocalTranscription(): void {
 export function transcribeLocal(
   pcmBuffer: Buffer,
   prompt?: string,
+  language?: string,
 ): Promise<LocalTranscribeResult> {
   if (pcmBuffer.length > LOCAL_STT_MAX_REQUEST_BYTES) {
     return Promise.reject(
@@ -349,7 +350,7 @@ export function transcribeLocal(
   // cannot be consumed by the wrong in-flight caller.
   const requestGeneration = sidecarGeneration;
   const requestProcess = sidecarProcess;
-  const request = { pcmBuffer, prompt };
+  const request = { pcmBuffer, prompt, language };
   const run = () => {
     const bufferedPcm = request.pcmBuffer;
     // The active request and the child stdin own the bytes now. Do not keep
@@ -360,6 +361,7 @@ export function transcribeLocal(
       requestProcess,
       requestGeneration,
       request.prompt,
+      request.language,
     );
   };
   const queued = sidecarTranscribeQueue.then(run, run);
@@ -375,6 +377,7 @@ function transcribeLocalOnce(
   expectedProcess: ReturnType<typeof spawn> | null,
   expectedGeneration: number,
   prompt?: string,
+  language?: string,
 ): Promise<LocalTranscribeResult> {
   return new Promise((resolve, reject) => {
     if (
@@ -453,13 +456,15 @@ function transcribeLocalOnce(
     proc.once("exit", onExit);
 
     // Each request is two length-prefixed frames written to stdin: a small
-    // JSON metadata frame (currently just an optional vocabulary/decoding
-    // hint "prompt"), followed by the raw PCM frame. An empty metadata frame
-    // ("{}") means no options were provided, which is the same as omitting
-    // them, so behavior is unchanged when `prompt` is absent.
+    // JSON metadata frame (an optional vocabulary/decoding hint "prompt" and an
+    // optional "language"), followed by the raw PCM frame. An empty metadata
+    // frame ("{}") means no options were provided: no hint, and English.
     try {
       const requestJson = Buffer.from(
-        JSON.stringify(prompt ? { prompt } : {}),
+        JSON.stringify({
+          ...(prompt ? { prompt } : {}),
+          ...(language ? { language } : {}),
+        }),
         "utf8",
       );
       const requestLenBuf = Buffer.alloc(4);
@@ -481,6 +486,7 @@ function transcribeLocalOnce(
 /** Reserve the shared sidecar stdout/stdin pair for one live dictation. */
 export function startLocalStream(
   onPartial: (text: string) => void,
+  language?: string,
 ): Promise<LocalStreamingSession> {
   const requestGeneration = sidecarGeneration;
   const requestProcess = sidecarProcess;
@@ -499,6 +505,7 @@ export function startLocalStream(
         onPartial,
         resolveReady,
         rejectReady,
+        language,
       ),
     () =>
       runLocalStream(
@@ -507,6 +514,7 @@ export function startLocalStream(
         onPartial,
         resolveReady,
         rejectReady,
+        language,
       ),
   );
   sidecarTranscribeQueue = reservation.then(
@@ -522,6 +530,7 @@ async function runLocalStream(
   onPartial: (text: string) => void,
   resolveReady: (session: LocalStreamingSession) => void,
   rejectReady: (error: Error) => void,
+  language?: string,
 ): Promise<void> {
   if (
     expectedGeneration !== sidecarGeneration ||
@@ -817,7 +826,10 @@ async function runLocalStream(
   };
 
   try {
-    const metadata = Buffer.from(JSON.stringify({ op: "stream" }), "utf8");
+    const metadata = Buffer.from(
+      JSON.stringify({ op: "stream", ...(language ? { language } : {}) }),
+      "utf8",
+    );
     await writeFrame(metadata);
     resolveReady(session);
   } catch (error) {
