@@ -43,9 +43,7 @@ const LANGUAGES_BY_FAMILY: Record<
   readonly DictationLanguage[]
 > = {
   parakeet: [ENGLISH],
-  // Cohere 03-2026 cannot detect the language by itself.
-  cohere: MULTILINGUAL,
-  "cohere-nano": [AUTO, ...MULTILINGUAL],
+  cohere: [AUTO, ...MULTILINGUAL],
   nemotron: [AUTO, ...MULTILINGUAL],
   whisper: [AUTO, ...MULTILINGUAL],
 };

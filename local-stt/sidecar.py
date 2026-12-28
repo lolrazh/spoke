@@ -2,9 +2,9 @@
 """
 Spoke MLX STT sidecar supporting Whisper, Cohere, Parakeet, and Nemotron ASR.
 
-The engine family is selected with --family {whisper,cohere,cohere-nano,parakeet,nemotron} (default
+The engine family is selected with --family {whisper,cohere,parakeet,nemotron} (default
 whisper for back-compat). Whisper uses mlx_whisper (large-v3 turbo 4-bit);
-Cohere uses mlx-speech (CohereAsrModel); Parakeet uses parakeet-mlx (TDT 0.6b
+Cohere uses mlx-audio (Transcribe 2.0 Nano); Parakeet uses parakeet-mlx (TDT 0.6b
 v2, 8-bit). Heavy per-family imports are loaded lazily so that selecting one
 family never imports the others.
 
@@ -51,24 +51,12 @@ WHISPER_REQUIRED_MODEL_FILES = (
     "multilingual.tiktoken",
 )
 
-# Cohere model identity / files.
-COHERE_MODEL_ID = "spokedotso/cohere-transcribe-03-2026-mlx-4bit"
-COHERE_MODEL_DISPLAY_NAME = "Cohere Transcribe 03-2026 4-bit"
-# Keep in sync with the `requiredFilePaths` for Cohere in
-# src/main/localModelContract.ts (the install-completeness gate).
-COHERE_REQUIRED_MODEL_FILES = (
-    "config.json",
-    "model.safetensors",
-    "tokenizer.json",
-    "tokenizer.model",
-)
-
 # Cohere 2.0 Nano model identity / files.
-COHERE_NANO_MODEL_ID = "spokedotso/cohere-transcribe-2.0-nano-mlx-8bit"
-COHERE_NANO_MODEL_DISPLAY_NAME = "Cohere Transcribe 2.0 Nano 8-bit"
+COHERE_MODEL_ID = "spokedotso/cohere-transcribe-2.0-nano-mlx-8bit"
+COHERE_MODEL_DISPLAY_NAME = "Cohere Transcribe 2.0 Nano 8-bit"
 # Keep in sync with the `requiredFilePaths` for Cohere Nano in
 # src/main/localModelContract.ts (the install-completeness gate).
-COHERE_NANO_REQUIRED_MODEL_FILES = (
+COHERE_REQUIRED_MODEL_FILES = (
     "config.json",
     "model.safetensors",
     "tokenizer.json",
@@ -1006,21 +994,8 @@ def should_skip_decoded_segment(result) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# Cohere engine (mlx-speech). Heavy import happens lazily in load().
+# Cohere 2.0 Nano engine (mlx-audio). Imports stay lazy, as for Nemotron.
 # ---------------------------------------------------------------------------
-
-
-_cohere_model_cls: Any = None
-
-
-def _import_cohere() -> None:
-    """Lazily import mlx_speech. Only the cohere path triggers this."""
-    global _cohere_model_cls
-    if _cohere_model_cls is not None:
-        return
-    from mlx_speech.generation import CohereAsrModel
-
-    _cohere_model_cls = CohereAsrModel
 
 
 class CohereEngine(Engine):
@@ -1033,159 +1008,12 @@ class CohereEngine(Engine):
         self.load_peak_memory_bytes = 0
 
     def set_language(self, language: str | None) -> None:
-        # Cohere has no auto language detection here; treat "auto" (None) as "en".
-        self.language = language or "en"
-
-    def load(self) -> None:
-        _import_cohere()
-        validate_weights_dir(self.weights_dir, COHERE_REQUIRED_MODEL_FILES)
-
-        log(f"sidecar: loading {COHERE_MODEL_DISPLAY_NAME} from {self.weights_dir}")
-        reset_peak_memory()
-        start = time.perf_counter()
-
-        self.model = _cohere_model_cls.from_path(self.model_path)
-
-        self.load_ms = round((time.perf_counter() - start) * 1000)
-        self.load_peak_memory_bytes = memory_snapshot()["peak_memory_bytes"]
-        log(f"sidecar: model loaded in {self.load_ms} ms")
-
-    def warmup(self) -> None:
-        if not is_enabled(WARMUP_MODE):
-            log("sidecar: warmup disabled")
-            return
-        if self.model is None:
-            raise RuntimeError("Cohere model has not been loaded.")
-
-        try:
-            log("sidecar: warming MLX decode path")
-            start = time.perf_counter()
-            reset_peak_memory()
-            self.model.transcribe(
-                synthetic_warmup_audio(),
-                sample_rate=SAMPLE_RATE,
-                language=self.language,
-            )
-            clear_cache_if_enabled()
-            warmup_ms = round((time.perf_counter() - start) * 1000)
-            log(f"sidecar: warmup complete in {warmup_ms} ms")
-        except Exception as exc:
-            log(f"sidecar: warmup failed; continuing cold: {exc}")
-
-    def transcribe(self, audio: np.ndarray, prompt: str | None = None) -> None:
-        # mlx-speech's CohereAsrModel.transcribe() (see
-        # mlx_speech.generation.cohere_asr.CohereAsrModel._decode) builds the
-        # decoder's prompt purely from fixed language/punctuation/itn tokens
-        # via tokenizer.get_decoder_prompt_ids(); there is no vocabulary,
-        # hotword, or free-text prompt/context parameter to hook into. The
-        # request-level prompt is accepted for API symmetry with WhisperEngine
-        # but intentionally ignored here.
-        del prompt
-
-        request_start = time.perf_counter()
-        stats = audio_stats(audio)
-        audio_analysis_ms = round((time.perf_counter() - request_start) * 1000)
-        log(
-            "sidecar: received "
-            f"{len(audio)} samples ({stats['audio_duration_ms']} ms)"
-        )
-
-        if stats["is_no_speech"]:
-            metrics = self._metrics(
-                stats=stats,
-                inference_ms=0,
-                transcript="",
-                language=None,
-                segment_count=0,
-                memory=memory_snapshot(),
-                timings={"audio_analysis_ms": audio_analysis_ms},
-            )
-            emit({"type": "done", "transcript": "", "metrics": metrics})
-            log("sidecar: skipped non-speech audio")
-            return
-
-        reset_peak_memory()
-        start = time.perf_counter()
-
-        if self.model is None:
-            raise RuntimeError("Cohere model has not been loaded.")
-
-        result = self.model.transcribe(
-            np.asarray(audio, dtype=np.float32),
-            sample_rate=SAMPLE_RATE,
-            language=self.language,
-        )
-        inference_ms = round((time.perf_counter() - start) * 1000)
-        memory = memory_snapshot()
-        clear_cache_if_enabled()
-
-        transcript = str(getattr(result, "text", "") or "").strip()
-        language = getattr(result, "language", None) or self.language
-        metrics = self._metrics(
-            stats=stats,
-            inference_ms=inference_ms,
-            transcript=transcript,
-            language=language,
-            segment_count=1 if transcript else 0,
-            memory=memory,
-            timings={"audio_analysis_ms": audio_analysis_ms},
-        )
-
-        emit({"type": "done", "transcript": transcript, "metrics": metrics})
-        log(
-            "sidecar: done - "
-            f"{metrics['word_count']} words, "
-            f"{metrics['inference_ms']} ms inference, "
-            f"{metrics['audio_duration_ms']} ms audio"
-        )
-
-    def _metrics(
-        self,
-        *,
-        stats: dict[str, float | int | bool],
-        inference_ms: int,
-        transcript: str,
-        language: str | None,
-        segment_count: int,
-        memory: dict[str, int],
-        timings: dict[str, Any] | None = None,
-    ) -> dict[str, Any]:
-        return build_metrics(
-            model_id=COHERE_MODEL_ID,
-            stats=stats,
-            inference_ms=inference_ms,
-            transcript=transcript,
-            language=language,
-            segment_count=segment_count,
-            memory=memory,
-            model_load_ms=self.load_ms or 0,
-            model_load_peak_memory_bytes=self.load_peak_memory_bytes,
-            sample_len=None,
-            timings=timings,
-        )
-
-
-# ---------------------------------------------------------------------------
-# Cohere 2.0 Nano engine (mlx-audio). Imports stay lazy, as for Nemotron.
-# ---------------------------------------------------------------------------
-
-
-class CohereNanoEngine(Engine):
-    def __init__(self, weights_dir: Path, language: str | None) -> None:
-        self.weights_dir = weights_dir
-        self.model_path = str(weights_dir)
-        self.set_language(language)
-        self.model = None
-        self.load_ms: int | None = None
-        self.load_peak_memory_bytes = 0
-
-    def set_language(self, language: str | None) -> None:
         self.language = language or "auto"
 
     def load(self) -> None:
-        validate_weights_dir(self.weights_dir, COHERE_NANO_REQUIRED_MODEL_FILES)
+        validate_weights_dir(self.weights_dir, COHERE_REQUIRED_MODEL_FILES)
 
-        log(f"sidecar: loading {COHERE_NANO_MODEL_DISPLAY_NAME} from {self.weights_dir}")
+        log(f"sidecar: loading {COHERE_MODEL_DISPLAY_NAME} from {self.weights_dir}")
         reset_peak_memory()
         start = time.perf_counter()
 
@@ -1297,7 +1125,7 @@ class CohereNanoEngine(Engine):
         timings: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         return build_metrics(
-            model_id=COHERE_NANO_MODEL_ID,
+            model_id=COHERE_MODEL_ID,
             stats=stats,
             inference_ms=inference_ms,
             transcript=transcript,
@@ -2041,8 +1869,6 @@ def build_engine(family: str, weights_dir: Path, language: str | None) -> Engine
         return WhisperEngine(weights_dir=weights_dir, language=language)
     if family == "cohere":
         return CohereEngine(weights_dir=weights_dir, language=language)
-    if family == "cohere-nano":
-        return CohereNanoEngine(weights_dir=weights_dir, language=language)
     if family == "parakeet":
         return ParakeetEngine(weights_dir=weights_dir, language=language)
     if family == "nemotron":
@@ -2211,7 +2037,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Spoke MLX STT sidecar")
     parser.add_argument(
         "--family",
-        choices=("whisper", "cohere", "cohere-nano", "parakeet", "nemotron"),
+        choices=("whisper", "cohere", "parakeet", "nemotron"),
         default="whisper",
         help="ASR engine family to run (default: whisper).",
     )

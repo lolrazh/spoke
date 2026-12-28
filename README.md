@@ -55,7 +55,7 @@ names can have different features, prices, and privacy rules.
 | --- | --- | --- |
 | Parakeet TDT 0.6B v2 | English | Default model for English dictation |
 | Nemotron 3.5 ASR Streaming 0.6B | 40 languages | Live transcripts |
-| Cohere Transcribe 03-2026 | 14 languages | Multilingual dictation |
+| Cohere Transcribe 2.0 Nano | 14 languages | Multilingual dictation |
 | Whisper Large-v3 Turbo | 99 languages | Broad language coverage, including English, Spanish, and Japanese |
 
 Language support depends on the selected model. The default Parakeet model is

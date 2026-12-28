@@ -161,7 +161,7 @@ describe("localSttLifecycle", () => {
   });
 
   it("sends the saved language when it is not English", async () => {
-    mocks.getModelFamily.mockReturnValue("cohere-nano");
+    mocks.getModelFamily.mockReturnValue("cohere");
     mocks.state.appPreferences = { dictationLanguage: "de" };
     const { transcribeWithLocalSidecar } = await importLifecycle();
     const pcmBuffer = Buffer.from([1, 2, 3]);

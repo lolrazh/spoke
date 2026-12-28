@@ -12,9 +12,9 @@ vi.mock("./icons/SfIcon", () => ({
 }));
 
 const info: LocalModelInfo = {
-  modelId: "spokedotso/cohere-transcribe-03-2026-mlx-4bit",
+  modelId: "spokedotso/cohere-transcribe-2.0-nano-mlx-8bit",
   family: "cohere",
-  displayName: "Cohere Transcribe 03-2026",
+  displayName: "Cohere Transcribe 2.0 Nano",
   tagline: "Multilingual speech recognition tuned for accuracy.",
   languageCount: 14,
   quantization: "4-bit",
@@ -60,7 +60,7 @@ function renderCard(
 describe("ModelInstallCard", () => {
   it("shows a download affordance + tagline and installs on row click when not installed", () => {
     const props = renderCard();
-    expect(screen.getByText("Cohere Transcribe 03-2026")).toBeTruthy();
+    expect(screen.getByText("Cohere Transcribe 2.0 Nano")).toBeTruthy();
     expect(screen.getByText("Recommended")).toBeTruthy();
     expect(screen.getByText("14 languages · 4-bit · 1.5 GB")).toBeTruthy();
     // No buttons (no "Install"/"Use") — the whole row is the affordance.
@@ -73,7 +73,7 @@ describe("ModelInstallCard", () => {
 
   it("renders no clickable control until loaded (no flash)", () => {
     renderCard({ loaded: false });
-    expect(screen.getByText("Cohere Transcribe 03-2026")).toBeTruthy();
+    expect(screen.getByText("Cohere Transcribe 2.0 Nano")).toBeTruthy();
     // Until loaded the row is inert (a plain group, not a button).
     expect(screen.queryByRole("button", { name: info.displayName })).toBeNull();
   });

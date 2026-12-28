@@ -40,7 +40,6 @@ pyinstaller \
   --noupx \
   --console \
   --collect-all mlx \
-  --collect-all mlx_speech \
   --collect-all tokenizers \
   --collect-all parakeet_mlx \
   --collect-data mlx_whisper \

@@ -66,8 +66,7 @@ const NvidiaGlyph: React.FC = () => (
 );
 
 export const glyphForFamily = (family: string): React.ReactNode => {
-  if (family === "cohere" || family === "cohere-nano")
-    return <CohereGlyph />;
+  if (family === "cohere") return <CohereGlyph />;
   if (family === "parakeet" || family === "nemotron") {
     return <NvidiaGlyph />;
   }

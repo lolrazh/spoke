@@ -36,9 +36,6 @@ describe("dictationLanguage", () => {
     mocks.family = "parakeet";
     expect(codes()).toEqual(["en"]);
     mocks.family = "cohere";
-    expect(codes()).toHaveLength(14);
-    expect(codes()).not.toContain("auto");
-    mocks.family = "cohere-nano";
     expect(codes()).toHaveLength(15);
     expect(codes()[0]).toBe("auto");
   });
@@ -50,7 +47,7 @@ describe("dictationLanguage", () => {
     });
     mocks.family = "parakeet";
     expect(getDictationLanguage()).toBe("en");
-    mocks.family = "cohere-nano";
+    mocks.family = "cohere";
     expect(getDictationLanguage()).toBe("de");
   });
 

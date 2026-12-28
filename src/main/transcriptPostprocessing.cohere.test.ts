@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { normalizeTranscript } from "./transcriptPostprocessing";
 
 const nano = (text: string, dictionary: string[] = []) =>
-  normalizeTranscript(text, "cohere-nano", dictionary);
+  normalizeTranscript(text, "cohere", dictionary);
 
 describe("Cohere Nano post-processing", () => {
   it("writes spoken pull request numbers as references", () => {

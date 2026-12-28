@@ -63,20 +63,21 @@ const WHISPER_MANIFEST: ModelManifest = {
   ],
 };
 
-// ── Cohere Transcribe (4-bit) ─────────────────────────────────────────
+// ── Cohere Transcribe 2.0 Nano (8-bit) ───────────────────────────────
 
-const COHERE_ID = "spokedotso/cohere-transcribe-03-2026-mlx-4bit";
-const COHERE_VERSION = "064e51eab6db47066cbeaa85e2894b5691bd8d12";
+const COHERE_ID = "spokedotso/cohere-transcribe-2.0-nano-mlx-8bit";
+// Replaced by 2.0 Nano. Installed copies move to it through the background update.
+const LEGACY_COHERE_ID = "spokedotso/cohere-transcribe-03-2026-mlx-4bit";
+const COHERE_VERSION = "4ac796e8038c6f3e92c557b956800de49f93c5d7";
 const COHERE_BASE = hfResolveBase(COHERE_ID, COHERE_VERSION);
 
-// Cohere loads through mlx-speech's CohereAsrModel.from_path(), which expects
-// the full processor + tokenizer set alongside the weights, so all files are
-// downloaded verbatim (no rename, unlike Whisper's model->weights mapping).
+// Loads through mlx-audio. The upstream repo also ships an alignment tokenizer
+// for word timestamps, which dictation does not use.
 const COHERE_MANIFEST: ModelManifest = {
   manifestVersion: LOCAL_MODEL_MANIFEST_VERSION,
   family: "cohere",
   modelId: COHERE_ID,
-  displayName: "Cohere Transcribe 03-2026",
+  displayName: "Cohere Transcribe 2.0 Nano",
   version: COHERE_VERSION,
   files: [
     {
@@ -84,103 +85,13 @@ const COHERE_MANIFEST: ModelManifest = {
       path: "config.json",
       url: `${COHERE_BASE}/config.json`,
       sha256:
-        "c9f2934c33c22014a339d2451493c72f2fddff289ca83c62cd07c6502fcc092d",
-      size: 1218,
-    },
-    {
-      role: "weights",
-      path: "model.safetensors",
-      url: `${COHERE_BASE}/model.safetensors`,
-      sha256:
-        "ae947c13ba1cb8ce24c8bf72ded2520dcda1894ebf5a54fbb803c03bc28ef7fb",
-      size: 1505759837,
-    },
-    {
-      role: "tokenizer",
-      path: "tokenizer.json",
-      url: `${COHERE_BASE}/tokenizer.json`,
-      sha256:
-        "780ccca2de2ccd289971b1fb7d4f0b5ec2dc908872f6e350181c7eba9db3fa9f",
-      size: 1816694,
-    },
-    {
-      role: "tokenizer",
-      path: "tokenizer.model",
-      url: `${COHERE_BASE}/tokenizer.model`,
-      sha256:
-        "6d21e6a83b2d0d3e1241a7817e4bef8eb63bcb7cfe4a2675af9a35ff3bbf0e14",
-      size: 492827,
-    },
-    {
-      role: "aux",
-      path: "tokenizer_config.json",
-      url: `${COHERE_BASE}/tokenizer_config.json`,
-      sha256:
-        "b462e16e04c9dbae82289b6ef9b080d8dbad331586ece3ebded0bd09996db636",
-      size: 48138,
-    },
-    {
-      role: "aux",
-      path: "generation_config.json",
-      url: `${COHERE_BASE}/generation_config.json`,
-      sha256:
-        "a4837377b5696b1d04033536f25a6d0a11d5e613c6d7d75bf20ffc463ae642c6",
-      size: 234,
-    },
-    {
-      role: "aux",
-      path: "preprocessor_config.json",
-      url: `${COHERE_BASE}/preprocessor_config.json`,
-      sha256:
-        "9f297d330646ecc8ebb9dc5784f48b7c35b118c913e306a1ccd0192f2c976332",
-      size: 420,
-    },
-    {
-      role: "aux",
-      path: "processor_config.json",
-      url: `${COHERE_BASE}/processor_config.json`,
-      sha256:
-        "d5eff85971bab7f42480856f8fb397d8dd966858d67049def99aa8a665aa87d5",
-      size: 131,
-    },
-    {
-      role: "aux",
-      path: "special_tokens_map.json",
-      url: `${COHERE_BASE}/special_tokens_map.json`,
-      sha256:
-        "1814ce01458ff6a72b04a6618e75f18ce627be4dc17619cd3a7cd7f71e137f0f",
-      size: 4091,
-    },
-  ],
-};
-
-// ── Cohere Transcribe 2.0 Nano (8-bit) ───────────────────────────────
-
-const COHERE_NANO_ID = "spokedotso/cohere-transcribe-2.0-nano-mlx-8bit";
-const COHERE_NANO_VERSION = "4ac796e8038c6f3e92c557b956800de49f93c5d7";
-const COHERE_NANO_BASE = hfResolveBase(COHERE_NANO_ID, COHERE_NANO_VERSION);
-
-// Loads through mlx-audio. The upstream repo also ships an alignment tokenizer
-// for word timestamps, which dictation does not use.
-const COHERE_NANO_MANIFEST: ModelManifest = {
-  manifestVersion: LOCAL_MODEL_MANIFEST_VERSION,
-  family: "cohere-nano",
-  modelId: COHERE_NANO_ID,
-  displayName: "Cohere Transcribe 2.0 Nano",
-  version: COHERE_NANO_VERSION,
-  files: [
-    {
-      role: "config",
-      path: "config.json",
-      url: `${COHERE_NANO_BASE}/config.json`,
-      sha256:
         "1d19bb6e8606415cc7471971fc8dd9fb06793167c2205a926584f1e98a73bc59",
       size: 2422,
     },
     {
       role: "weights",
       path: "model.safetensors",
-      url: `${COHERE_NANO_BASE}/model.safetensors`,
+      url: `${COHERE_BASE}/model.safetensors`,
       sha256:
         "f2f6c7d47702ff49b4b17d94f1876d92e136d6abfd74cc2364ddf0769764790f",
       size: 564756357,
@@ -188,7 +99,7 @@ const COHERE_NANO_MANIFEST: ModelManifest = {
     {
       role: "tokenizer",
       path: "tokenizer.json",
-      url: `${COHERE_NANO_BASE}/tokenizer.json`,
+      url: `${COHERE_BASE}/tokenizer.json`,
       sha256:
         "e1d0e811976d86979b8d4320d26b52c626b45588b1d9bb39846613bdb054fee5",
       size: 1816684,
@@ -196,7 +107,7 @@ const COHERE_NANO_MANIFEST: ModelManifest = {
     {
       role: "aux",
       path: "processor_config.json",
-      url: `${COHERE_NANO_BASE}/processor_config.json`,
+      url: `${COHERE_BASE}/processor_config.json`,
       sha256:
         "c6b8badb39b4621af0348edf9c2fca088ff178d8b6e664933c5023ced493b773",
       size: 1187,
@@ -367,9 +278,9 @@ const LOCAL_MODELS: Record<string, LocalModelEntry> = {
     }),
     requiredFilePaths: ["config.json", "model.safetensors", "mel_filters.npy"],
   },
-  [COHERE_NANO_ID]: {
-    manifest: COHERE_NANO_MANIFEST,
-    info: makeInfo(COHERE_NANO_MANIFEST, {
+  [COHERE_ID]: {
+    manifest: COHERE_MANIFEST,
+    info: makeInfo(COHERE_MANIFEST, {
       tagline: "Multilingual speech recognition that leaves out filler words.",
       languageCount: 14,
       quantization: "8-bit",
@@ -380,21 +291,6 @@ const LOCAL_MODELS: Record<string, LocalModelEntry> = {
       "model.safetensors",
       "tokenizer.json",
       "processor_config.json",
-    ],
-  },
-  [COHERE_ID]: {
-    manifest: COHERE_MANIFEST,
-    info: makeInfo(COHERE_MANIFEST, {
-      tagline: "Multilingual speech recognition tuned for accuracy.",
-      languageCount: 14,
-      quantization: "4-bit",
-      isDefault: false,
-    }),
-    requiredFilePaths: [
-      "config.json",
-      "model.safetensors",
-      "tokenizer.json",
-      "tokenizer.model",
     ],
   },
   [WHISPER_ID]: {
@@ -417,7 +313,6 @@ const LOCAL_MODELS: Record<string, LocalModelEntry> = {
 export const LOCAL_MODEL_IDS: string[] = [
   PARAKEET_ID,
   NEMOTRON_ID,
-  COHERE_NANO_ID,
   COHERE_ID,
   WHISPER_ID,
 ];
@@ -433,6 +328,7 @@ export function isKnownModelId(modelId: string | null | undefined): boolean {
 const RENAMED_MODEL_IDS: Record<string, string> = {
   [LEGACY_NEMOTRON_ID]: NEMOTRON_ID,
   [LEGACY_PARAKEET_ID]: PARAKEET_ID,
+  [LEGACY_COHERE_ID]: COHERE_ID,
 };
 
 /** Resolve model IDs renamed between releases without losing installed state. */

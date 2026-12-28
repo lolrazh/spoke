@@ -46,7 +46,7 @@ export function normalizeTranscript(
     }
     if (family === "parakeet")
       normalized = normalizeParakeetTranscript(normalized);
-    if (family === "cohere-nano")
+    if (family === "cohere")
       normalized = normalizeSpokenPullRequests(normalized);
     normalized = formatPullRequestReferences(joinSpelledAcronyms(normalized));
   } catch (error) {

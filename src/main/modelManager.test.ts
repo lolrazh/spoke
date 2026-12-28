@@ -590,18 +590,18 @@ describe("modelManager", () => {
 
     it("resolves Hugging Face relative redirect URLs", () => {
       const redirect = resolveDownloadRedirectUrl(
-        "/api/resolve-cache/models/spokedotso/cohere-transcribe-03-2026-mlx-4bit/config.json?etag=test",
-        "https://huggingface.co/spokedotso/cohere-transcribe-03-2026-mlx-4bit/resolve/revision/config.json",
+        "/api/resolve-cache/models/spokedotso/cohere-transcribe-2.0-nano-mlx-8bit/config.json?etag=test",
+        "https://huggingface.co/spokedotso/cohere-transcribe-2.0-nano-mlx-8bit/resolve/revision/config.json",
       );
       expect(redirect).toBe(
-        "https://huggingface.co/api/resolve-cache/models/spokedotso/cohere-transcribe-03-2026-mlx-4bit/config.json?etag=test",
+        "https://huggingface.co/api/resolve-cache/models/spokedotso/cohere-transcribe-2.0-nano-mlx-8bit/config.json?etag=test",
       );
     });
 
     it("keeps absolute redirect URLs unchanged", () => {
       const redirect = resolveDownloadRedirectUrl(
         "https://cdn-lfs.huggingface.co/model.safetensors",
-        "https://huggingface.co/spokedotso/cohere-transcribe-03-2026-mlx-4bit/resolve/revision/model.safetensors",
+        "https://huggingface.co/spokedotso/cohere-transcribe-2.0-nano-mlx-8bit/resolve/revision/model.safetensors",
       );
       expect(redirect).toBe("https://cdn-lfs.huggingface.co/model.safetensors");
     });
@@ -857,6 +857,36 @@ describe("modelManager", () => {
       expect(getModelInstallState()).toBe("ready");
       expect(getOutdatedModelIds()).toEqual([DEFAULT_MODEL_ID]);
       expect(lastPersistedState().models[LEGACY_PARAKEET_ID]).toBeUndefined();
+    });
+
+    it("moves an old Cohere install to 2.0 Nano as an outdated model", () => {
+      const legacyId = "spokedotso/cohere-transcribe-03-2026-mlx-4bit";
+      const nanoId = "spokedotso/cohere-transcribe-2.0-nano-mlx-8bit";
+      mockStateWithWeights(
+        {
+          activeModelId: legacyId,
+          models: {
+            [legacyId]: {
+              ...readyEntryFor(nanoId),
+              modelId: legacyId,
+              files: getModelEntry(nanoId)!.manifest.files.map((f) => ({
+                role: f.role,
+                path: f.path,
+                sha256: `old-${f.path}`,
+                size: f.size,
+              })),
+            },
+          },
+        },
+        [nanoId],
+      );
+
+      initModelManager(makeCallbacks());
+
+      expect(getActiveModelId()).toBe(nanoId);
+      expect(getModelInstallState()).toBe("ready");
+      expect(getOutdatedModelIds()).toEqual([nanoId]);
+      expect(lastPersistedState().models[legacyId]).toBeUndefined();
     });
 
     it("does not report an install that matches the manifest", () => {
