@@ -64,7 +64,7 @@ COHERE_REQUIRED_MODEL_FILES = (
 )
 
 # Cohere 2.0 Nano model identity / files.
-COHERE_NANO_MODEL_ID = "mlx-community/cohere-transcribe-2.0-nano-8bit"
+COHERE_NANO_MODEL_ID = "spokedotso/cohere-transcribe-2.0-nano-mlx-8bit"
 COHERE_NANO_MODEL_DISPLAY_NAME = "Cohere Transcribe 2.0 Nano 8-bit"
 # Keep in sync with the `requiredFilePaths` for Cohere Nano in
 # src/main/localModelContract.ts (the install-completeness gate).

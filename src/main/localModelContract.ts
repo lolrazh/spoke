@@ -156,8 +156,8 @@ const COHERE_MANIFEST: ModelManifest = {
 
 // ── Cohere Transcribe 2.0 Nano (8-bit) ───────────────────────────────
 
-const COHERE_NANO_ID = "mlx-community/cohere-transcribe-2.0-nano-8bit";
-const COHERE_NANO_VERSION = "a672c2ff33b580749bd81473b4526a1a0b021e9f";
+const COHERE_NANO_ID = "spokedotso/cohere-transcribe-2.0-nano-mlx-8bit";
+const COHERE_NANO_VERSION = "4ac796e8038c6f3e92c557b956800de49f93c5d7";
 const COHERE_NANO_BASE = hfResolveBase(COHERE_NANO_ID, COHERE_NANO_VERSION);
 
 // Loads through mlx-audio. The upstream repo also ships an alignment tokenizer
