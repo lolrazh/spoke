@@ -154,6 +154,56 @@ const COHERE_MANIFEST: ModelManifest = {
   ],
 };
 
+// ── Cohere Transcribe 2.0 Nano (8-bit) ───────────────────────────────
+
+const COHERE_NANO_ID = "mlx-community/cohere-transcribe-2.0-nano-8bit";
+const COHERE_NANO_VERSION = "a672c2ff33b580749bd81473b4526a1a0b021e9f";
+const COHERE_NANO_BASE = hfResolveBase(COHERE_NANO_ID, COHERE_NANO_VERSION);
+
+// Loads through mlx-audio. The upstream repo also ships an alignment tokenizer
+// for word timestamps, which dictation does not use.
+const COHERE_NANO_MANIFEST: ModelManifest = {
+  manifestVersion: LOCAL_MODEL_MANIFEST_VERSION,
+  family: "cohere-nano",
+  modelId: COHERE_NANO_ID,
+  displayName: "Cohere Transcribe 2.0 Nano",
+  version: COHERE_NANO_VERSION,
+  files: [
+    {
+      role: "config",
+      path: "config.json",
+      url: `${COHERE_NANO_BASE}/config.json`,
+      sha256:
+        "1d19bb6e8606415cc7471971fc8dd9fb06793167c2205a926584f1e98a73bc59",
+      size: 2422,
+    },
+    {
+      role: "weights",
+      path: "model.safetensors",
+      url: `${COHERE_NANO_BASE}/model.safetensors`,
+      sha256:
+        "f2f6c7d47702ff49b4b17d94f1876d92e136d6abfd74cc2364ddf0769764790f",
+      size: 564756357,
+    },
+    {
+      role: "tokenizer",
+      path: "tokenizer.json",
+      url: `${COHERE_NANO_BASE}/tokenizer.json`,
+      sha256:
+        "e1d0e811976d86979b8d4320d26b52c626b45588b1d9bb39846613bdb054fee5",
+      size: 1816684,
+    },
+    {
+      role: "aux",
+      path: "processor_config.json",
+      url: `${COHERE_NANO_BASE}/processor_config.json`,
+      sha256:
+        "c6b8badb39b4621af0348edf9c2fca088ff178d8b6e664933c5023ced493b773",
+      size: 1187,
+    },
+  ],
+};
+
 // ── Parakeet TDT 0.6B v2 (8-bit) ──────────────────────────────────────
 
 // The 6-bit build shipped first. Installs that still hold it resolve to this
@@ -317,6 +367,21 @@ const LOCAL_MODELS: Record<string, LocalModelEntry> = {
     }),
     requiredFilePaths: ["config.json", "model.safetensors", "mel_filters.npy"],
   },
+  [COHERE_NANO_ID]: {
+    manifest: COHERE_NANO_MANIFEST,
+    info: makeInfo(COHERE_NANO_MANIFEST, {
+      tagline: "Multilingual speech recognition that leaves out filler words.",
+      languageCount: 14,
+      quantization: "8-bit",
+      isDefault: false,
+    }),
+    requiredFilePaths: [
+      "config.json",
+      "model.safetensors",
+      "tokenizer.json",
+      "processor_config.json",
+    ],
+  },
   [COHERE_ID]: {
     manifest: COHERE_MANIFEST,
     info: makeInfo(COHERE_MANIFEST, {
@@ -352,6 +417,7 @@ const LOCAL_MODELS: Record<string, LocalModelEntry> = {
 export const LOCAL_MODEL_IDS: string[] = [
   PARAKEET_ID,
   NEMOTRON_ID,
+  COHERE_NANO_ID,
   COHERE_ID,
   WHISPER_ID,
 ];

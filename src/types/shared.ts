@@ -131,6 +131,7 @@ export type ModelInstallState =
 export type LocalModelFamily =
   | "whisper"
   | "cohere"
+  | "cohere-nano"
   | "parakeet"
   | "nemotron";
 
