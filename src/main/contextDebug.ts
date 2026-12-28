@@ -1,4 +1,4 @@
-import { app, ipcMain, shell } from "electron";
+import { app } from "electron";
 import path from "node:path";
 import { ContextDebugStore } from "./contextDebugStore";
 
@@ -62,28 +62,17 @@ export async function startDevelopmentContextDebug(): Promise<void> {
 }
 
 /**
- * Continue the set that was recording at the last quit. Only builds that show
- * the recorder's controls do this, so no other build can record unseen.
+ * Continue the set that was recording at the last quit. Development
+ * launches only: a packaged build never records.
  */
 export async function resumeContextDebug(): Promise<void> {
+  if (app.isPackaged) return;
   const flag = process.env.SF_DEVTOOLS;
   if (flag !== "1" && flag !== "true") return;
   if (await getStore().resume()) console.info("[ContextDebug] Local test recording resumed");
 }
 
-export function registerContextDebugIpc(): void {
+/** The recorder has no controls in the app. A marker file or the launch variables turn it on. */
+export function startContextRecorder(): void {
   void resumeContextDebug().then(startDevelopmentContextDebug);
-  ipcMain.handle("context-debug:start", async (_event, label: unknown, audio: unknown) => {
-    await getStore().start(typeof label === "string" ? label : "Context test", audio === true);
-    return getStore().overview();
-  });
-  ipcMain.handle("context-debug:stop", () => { getStore().stop(); return getStore().overview(); });
-  ipcMain.handle("context-debug:overview", (_event, setId?: string) => getStore().overview(setId));
-  ipcMain.handle("context-debug:read", (_event, setId: string, id: string) => getStore().read(setId, id));
-  ipcMain.handle("context-debug:annotate", (_event, setId: string, id: string, expected: unknown, notes: unknown) => getStore().annotate(setId, id, typeof expected === "string" ? expected : "", typeof notes === "string" ? notes : ""));
-  ipcMain.handle("context-debug:remove", (_event, setId: string, id: string) => getStore().remove(setId, id));
-  ipcMain.handle("context-debug:open", async (_event, setId?: string) => {
-    const error = await shell.openPath(getStore().folder(setId));
-    if (error) throw new Error(error);
-  });
 }

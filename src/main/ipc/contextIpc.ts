@@ -5,7 +5,7 @@ import { state } from "../windowState";
 import { saveAppPreferences } from "../preferences";
 import { getHelperPath } from "../helperPaths";
 import { stopEditLearning } from "../pasteDaemon";
-import { beginContextDebug, recordContextDebug, recordContextOutcome, finishContextAudio, registerContextDebugIpc } from "../contextDebug";
+import { beginContextDebug, recordContextDebug, recordContextOutcome, finishContextAudio, startContextRecorder } from "../contextDebug";
 
 let active: { id: string; owner: WebContents; dispose: () => void } | null = null;
 const validId = (id: unknown): id is string => typeof id === "string" && /^[\w-]{1,80}$/u.test(id);
@@ -21,7 +21,7 @@ export function ownsScreenContext(owner: WebContents, id?: string): string | und
 }
 
 export function registerContextIpc(): void {
-  registerContextDebugIpc();
+  startContextRecorder();
   ipcMain.on("context:begin", (event, id: unknown) => {
     if (!validId(id)) return;
     stopEditLearning();

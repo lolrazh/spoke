@@ -147,9 +147,7 @@ Parakeet to its existing post-transcription vocabulary mode.
 
 This is an opt-in accuracy/latency trial, not a default release setting. Larger
 term lists can cause false names; the earlier synthetic full-phrase comparison
-added about 104 ms. In **Dictionary → Context debugging** (development builds
-only), model input shows the
-exact boost terms and vocabulary mode. Model output metrics confirm the decoder
+added about 104 ms. Model output metrics confirm the decoder
 mode and term count. An old runtime that cannot acknowledge boosting causes an
 error instead of silently behaving as if boosting worked. Details and measured
 limits are in [the decoder report](docs/parakeet-word-boosting-2026-11-14.md).
@@ -193,24 +191,9 @@ but excludes screen capture and IPC. It is not an end-to-end latency guarantee.
 
 ### Save and inspect context tests
 
-In a development build (`npm run dev`), open **Dictionary → Context
-debugging**, name a test set, and select **Start test set**. Switch to another app and dictate normally. Return to the Dictionary
-view, choose a run, and add the expected text and notes.
-
-The viewer shows Accessibility text, the exact OCR crop and its position in the
-window, OCR confidence, Apple's name tags, identifier-rule matches, selected
-terms, model input, raw speech output, and local correction decisions. A saved
-image exists only when the production path used OCR. The final-text field is
-the text sent toward insertion, not proof that another app displayed it.
-
-Test sets stay in `context-debug` under Electron's user-data directory. Use
-**Open set folder** to find the JSON records and PNG files. Audio is saved as
-16 kHz mono PCM WAV clips, using the audio sent to speech recognition, unless
-it is unticked when starting the set. Saving is off by default. Once started, a
-set has no run limit and keeps recording across restarts of a development
-build, so it can collect weeks of ordinary dictation. **Stop saving** prevents
-new runs; an existing run can still finish. **Delete this run** removes its
-record, image, and audio files. Nothing is uploaded.
+A development launch can save each dictation as a local test run. It has no
+controls in the app and never runs in a packaged build. Runs stay in
+`context-debug` under Electron's user-data directory and nothing is uploaded.
 
 For a development-only live test, a launch flag can start the same local set:
 
@@ -228,7 +211,7 @@ encoding happens after the native worker sends the normal context result.
 Replay saved text with the current name extractor and correction code:
 
 ```sh
-node scripts/replay-context-debug.mjs "/path/from/Open set folder"
+node scripts/replay-context-debug.mjs "/path/to/test-set"
 ```
 
 This creates a `replay-*.json` comparison report in the same set. It does not

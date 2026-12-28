@@ -27,13 +27,3 @@ export type ContextDebugOverview = {
   sets: { id: string; label: string }[];
   runs: { id: string; createdAt: string; expected: string; stages: string[] }[];
 };
-
-export type ContextDebugApi = {
-  start: (label: string, includeAudio: boolean) => Promise<ContextDebugOverview>;
-  stop: () => Promise<ContextDebugOverview>;
-  overview: (setId?: string) => Promise<ContextDebugOverview>;
-  read: (setId: string, id: string) => Promise<{ run: ContextDebugRun; image?: string }>;
-  annotate: (setId: string, id: string, expected: string, notes: string) => Promise<void>;
-  remove: (setId: string, id: string) => Promise<void>;
-  openFolder: (setId?: string) => Promise<void>;
-};

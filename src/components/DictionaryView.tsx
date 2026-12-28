@@ -3,7 +3,6 @@ import { m } from "framer-motion";
 import DateGroup from "./DateGroup";
 import IconButton from "./ui/IconButton";
 import { useVocabulary } from "../hooks/useVocabulary";
-import ContextDebugPanel from "./ContextDebugPanel";
 import { panelCascadeContainer, panelCascadeItem } from "./shared/panelMotion";
 
 // Shared with the add-row so an in-progress edit reads as the same typed text
@@ -126,12 +125,6 @@ const DictionaryView: React.FC = () => {
       animate="visible"
       variants={panelCascadeContainer}
     >
-      {/* A developer tool for saving and inspecting test runs. */}
-      {window.devFlags?.devConsoleLogs && (
-        <DateGroup label="Context debugging">
-          <ContextDebugPanel />
-        </DateGroup>
-      )}
       <DateGroup label="Vocabulary">
         {/* First slot in the list: the add-word input, same height/padding as
             the word rows so it reads as part of the list, not a header. */}

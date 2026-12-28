@@ -9,7 +9,6 @@ import type {
   TranscriptionItem,
   LocalTranscribeResult,
 } from "./shared";
-import type { ContextDebugApi } from "../../shared/contextDebug";
 
 type UpdateStatus =
   | "idle"
@@ -172,7 +171,6 @@ declare global {
       setSettings: (value: { screenContext?: boolean; learnFromEdits?: boolean }) => Promise<{ screenContext: boolean; learnFromEdits: boolean }>;
       requestScreenPermission: () => Promise<boolean>;
     };
-    contextDebug?: ContextDebugApi;
     stt: {
       transcribeLocal: (
         modelId: string,

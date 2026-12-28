@@ -380,13 +380,3 @@ contextBridge.exposeInMainWorld("localContext", {
   setSettings: (value: { screenContext?: boolean; learnFromEdits?: boolean }) => ipcRenderer.invoke("context:set-settings", value),
   requestScreenPermission: () => ipcRenderer.invoke("context:request-screen"),
 });
-
-contextBridge.exposeInMainWorld("contextDebug", {
-  start: (label: string, audio: boolean) => ipcRenderer.invoke("context-debug:start", label, audio),
-  stop: () => ipcRenderer.invoke("context-debug:stop"),
-  overview: (setId?: string) => ipcRenderer.invoke("context-debug:overview", setId),
-  read: (setId: string, id: string) => ipcRenderer.invoke("context-debug:read", setId, id),
-  annotate: (setId: string, id: string, expected: string, notes: string) => ipcRenderer.invoke("context-debug:annotate", setId, id, expected, notes),
-  remove: (setId: string, id: string) => ipcRenderer.invoke("context-debug:remove", setId, id),
-  openFolder: (setId?: string) => ipcRenderer.invoke("context-debug:open", setId),
-});

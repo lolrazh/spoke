@@ -3,7 +3,7 @@ const mocks = vi.hoisted(() => ({
   app: { isPackaged: false, getPath: () => "/tmp/spoke-test", getVersion: () => "9.9.9" },
   start: vi.fn(), resume: vi.fn(), begin: vi.fn(), record: vi.fn(), has: vi.fn(),
 }));
-vi.mock("electron", () => ({ app: mocks.app, ipcMain: {}, shell: {} }));
+vi.mock("electron", () => ({ app: mocks.app }));
 vi.mock("./contextDebugStore", () => ({ ContextDebugStore: class {
   start = mocks.start; resume = mocks.resume; begin = mocks.begin; record = mocks.record; has = mocks.has;
 } }));
@@ -42,13 +42,19 @@ describe("development context test recording", () => {
 });
 
 describe("continuous test recording", () => {
-  it("resumes only in builds that show the recorder's controls", async () => {
+  it("resumes only in development launches", async () => {
     vi.stubEnv("SF_DEVTOOLS", "");
     await resumeContextDebug();
     expect(mocks.resume).not.toHaveBeenCalled();
     vi.stubEnv("SF_DEVTOOLS", "1");
     await resumeContextDebug();
     expect(mocks.resume).toHaveBeenCalledOnce();
+  });
+  it("never resumes in a packaged app, even with the development flag", async () => {
+    mocks.app.isPackaged = true;
+    vi.stubEnv("SF_DEVTOOLS", "1");
+    await resumeContextDebug();
+    expect(mocks.resume).not.toHaveBeenCalled();
   });
   it("names the build that made each run", () => {
     beginContextDebug("run-a", { screenContext: true });

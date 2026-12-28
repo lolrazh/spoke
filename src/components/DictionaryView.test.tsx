@@ -51,22 +51,6 @@ function mockElectron(initial: string[]) {
 describe("DictionaryView", () => {
   beforeEach(() => vi.restoreAllMocks());
 
-  it("shows context debugging only in development builds", async () => {
-    mockElectron(["Spoke"]);
-    const first = render(<DictionaryView />);
-    await screen.findByText("Spoke");
-    expect(screen.queryByText("Context debugging")).toBeNull();
-    first.unmount();
-
-    window.devFlags.devConsoleLogs = true;
-    try {
-      render(<DictionaryView />);
-      expect(await screen.findByText("Context debugging")).toBeTruthy();
-    } finally {
-      window.devFlags.devConsoleLogs = false;
-    }
-  });
-
   it("renders the words from the dictionary", async () => {
     mockElectron(["Anthropic", "Kubernetes"]);
     render(<DictionaryView />);
