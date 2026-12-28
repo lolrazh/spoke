@@ -50,7 +50,7 @@ clang -x objective-c -fobjc-arc -mmacosx-version-min=14.0 \
       -framework ApplicationServices -framework IOKit -framework CoreGraphics \
       -framework Vision -framework NaturalLanguage -framework ScreenCaptureKit \
       -o "$APP_BUNDLE_PATH/Contents/MacOS/$EXECUTABLE_NAME" \
-      "$SOURCE_DIR/spoke-helper.c" "$SOURCE_DIR/screen-context.m" "$SOURCE_DIR/edit-learning.m"
+      "$SOURCE_DIR/spoke-helper.c" "$SOURCE_DIR/screen-context.m"
 
 # Ensure the binary is executable
 chmod +x "$APP_BUNDLE_PATH/Contents/MacOS/$EXECUTABLE_NAME"

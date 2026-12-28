@@ -137,8 +137,7 @@ declare global {
         enabled: boolean,
       ) => Promise<{ ok: boolean; error?: string }>;
       // Vocabulary dictionary (words/phrases used to correct transcripts)
-      getVocabularyDictionary: () => Promise<{ dictionary: string[]; learnedWords?: { from: string; to: string; learnedAt: number }[] }>;
-      onVocabularyChanged?: (callback: () => void) => () => void;
+      getVocabularyDictionary: () => Promise<{ dictionary: string[] }>;
       addVocabularyEntry: (value: string) => Promise<{
         ok: boolean;
         dictionary: string[];
@@ -165,8 +164,8 @@ declare global {
     localContext?: {
       begin: (id: string) => void;
       end: (id: string) => void;
-      getSettings: () => Promise<{ screenContext: boolean; learnFromEdits: boolean }>;
-      setSettings: (value: { screenContext?: boolean; learnFromEdits?: boolean }) => Promise<{ screenContext: boolean; learnFromEdits: boolean }>;
+      getSettings: () => Promise<{ screenContext: boolean }>;
+      setSettings: (value: { screenContext?: boolean }) => Promise<{ screenContext: boolean }>;
       requestScreenPermission: () => Promise<boolean>;
     };
     stt: {

@@ -77,27 +77,19 @@ model does not.
 The app keeps transcript history on your Mac. Website analytics are separate from
 the app's local speech recognition.
 
-### Local screen context and edit learning
+### Local screen context
 
-Settings has two independent switches. Both are off until you turn them on:
-
-- **Screen Context** uses a separate local helper to read
-  screen context when dictation starts. It reads Accessibility text first. A few names from an input
-  or sidebar do not prove that the main text was read. Unless a complete text
-  area covers at least 80% of the window, it supplements those terms with local
-  Apple Vision OCR. OCR needs the
-  optional screen recording permission; the app requests it only when you
-  turn the switch on. It reads the visible portion of the
-  target window on the display with the largest overlap, at 1–1.5 pixels per
-  point, with an 8-million-pixel limit. An oversized window is
-  cropped around its centre.
-  It does not reduce a full window to a small, unreadable image.
-- **Learn Corrections** first checks that the exact pasted text
-  appears in the same Accessibility field. It watches that field for up to
-  30 seconds, then accepts only a small name correction after 1.5 seconds
-  without further changes. The same correction must occur in two separate
-  dictations within 10 minutes before it enters the dictionary. Remove a
-  learned name to undo and prevent automatic learning of that name.
+The **Screen Context** switch in Settings is off until you turn it on. It uses a separate local helper to read
+screen context when dictation starts. It reads Accessibility text first. A few names from an input
+or sidebar do not prove that the main text was read. Unless a complete text
+area covers at least 80% of the window, it supplements those terms with local
+Apple Vision OCR. OCR needs the
+optional screen recording permission; the app requests it only when you
+turn the switch on. It reads the visible portion of the
+target window on the display with the largest overlap, at 1–1.5 pixels per
+point, with an 8-million-pixel limit. An oversized window is
+cropped around its centre.
+It does not reduce a full window to a small, unreadable image.
 
 Screen context uses local name tagging. It keeps at most 24 temporary terms;
 it does not save images or raw screen text. Whisper receives the terms as
@@ -105,8 +97,8 @@ vocabulary hints, with no dictionary replacement after decoding. Parakeet uses
 post-transcription correction by default: sound-based matching (Double Metaphone),
 spelling distance, and guarded identifier/acronym rules. The opt-in Parakeet
 decoder trial below replaces that vocabulary path with upstream word boosting.
-Other current local adapters use the correction step. No context or edit text is sent
-to a server. Only accepted word pairs and removal preferences are saved.
+Other current local adapters use the correction step. No context text is
+sent to a server or saved.
 
 Context never waits on the decode or paste path. Whisper takes the available
 terms when its prompt is submitted. The Parakeet decoder trial also freezes the
@@ -122,7 +114,7 @@ One prepared worker stays idle while this feature is enabled; it stops when the
 feature is disabled or the app quits. Each dictation still starts with no terms.
 An unexpected cold capture does not queue behind an extra synthetic OCR request.
 App/window changes and protected fields discard context. Moving focus within
-the same window keeps its context. Starting another dictation stops edit watching.
+the same window keeps its context.
 
 ### Test Parakeet decoder word boosting
 
@@ -151,8 +143,6 @@ added about 104 ms. Model output metrics confirm the decoder
 mode and term count. An old runtime that cannot acknowledge boosting causes an
 error instead of silently behaving as if boosting worked. Details and measured
 limits are in [the decoder report](docs/parakeet-word-boosting-2026-11-14.md).
-Learning skips protected fields, unsupported AX fields, and documents whose
-initial text exceeds 4096 characters. Paste still works without learning.
 OCR uses Vision's accurate path once a background request has warmed it, and
 the fast path until then; name coverage depends on the language and app.
 macOS deletes the compiled accurate model when the disk runs low. A failed
@@ -174,16 +164,12 @@ One letter in an uppercase numbered acronym can be corrected (`NBFP4` to
 matches stay unchanged. Matching cannot insert, remove, or change digits.
 For a separately spoken initial, a voiced/unvoiced pair such as D/T can match
 only when the rest of the complete numbered identifier is exact and unique.
-Verified edit learning uses the same full-spelling
-check for names with digits. It does not learn version changes.
 
 To check the native components without reading a real screen:
 
 ```sh
 bash native/build-helper.sh
 'native/bin/Spoke Helper.app/Contents/MacOS/Spoke Helper' --context-benchmark
-clang -x objective-c -fobjc-arc -framework AppKit -framework ApplicationServices native/tests/edit-learning-test.m -o /tmp/spoke-learning-test
-/tmp/spoke-learning-test
 ```
 
 The benchmark uses a synthetic image. Its time includes OCR and name tagging,
@@ -196,7 +182,7 @@ node scripts/test-context-pipeline.mjs
 ```
 
 This checks native name extraction, 12 light/dark OCR fixtures, session freeze,
-local text correction, and edit-candidate filtering, and prints a report. Small
+and local text correction, and prints a report. Small
 dark text at 1 pixel per point can still be read incorrectly by Vision fast
 mode; the tested 1.5x fixtures pass. These fixtures do not verify live
 Accessibility capture, microphone input, or paste into an external app. An

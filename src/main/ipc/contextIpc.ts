@@ -4,13 +4,12 @@ import { beginScreenContext, endScreenContext, stopScreenContext, prewarmScreenC
 import { state } from "../windowState";
 import { saveAppPreferences } from "../preferences";
 import { getHelperPath } from "../helperPaths";
-import { stopEditLearning } from "../pasteDaemon";
 
 let active: { id: string; owner: WebContents; dispose: () => void } | null = null;
 const validId = (id: unknown): id is string => typeof id === "string" && /^[\w-]{1,80}$/u.test(id);
 
-// Both features read what is on screen, so they stay off until the user turns
-// them on in Settings.
+// This reads what is on screen, so it stays off until the user turns it on in
+// Settings.
 export function screenContextEnabled(): boolean {
   return state.appPreferences.screenContextEnabled === true;
 }
@@ -22,7 +21,6 @@ export function ownsScreenContext(owner: WebContents, id?: string): string | und
 export function registerContextIpc(): void {
   ipcMain.on("context:begin", (event, id: unknown) => {
     if (!validId(id)) return;
-    stopEditLearning();
     active?.dispose();
     const owner = event.sender;
     const dispose = () => {
@@ -44,19 +42,14 @@ export function registerContextIpc(): void {
   ipcMain.on("context:end", (event, id: string) => {
     if (ownsScreenContext(event.sender, id)) active?.dispose();
   });
-  const settings = () => ({
-    screenContext: screenContextEnabled(),
-    learnFromEdits: state.appPreferences.learnFromEdits === true,
-  });
+  const settings = () => ({ screenContext: screenContextEnabled() });
   ipcMain.handle("context:settings", () => settings());
-  ipcMain.handle("context:set-settings", (_event, value: { screenContext?: boolean; learnFromEdits?: boolean }) => {
+  ipcMain.handle("context:set-settings", (_event, value: { screenContext?: boolean }) => {
     const previous = { ...state.appPreferences };
     if (typeof value?.screenContext === "boolean") state.appPreferences.screenContextEnabled = value.screenContext;
-    if (typeof value?.learnFromEdits === "boolean") state.appPreferences.learnFromEdits = value.learnFromEdits;
     if (!saveAppPreferences(state.appPreferences)) state.appPreferences = previous;
     if (!screenContextEnabled()) { active?.dispose(); stopScreenContext(); }
     else prewarmScreenContext();
-    if (state.appPreferences.learnFromEdits !== true) stopEditLearning();
     return settings();
   });
   // Only a user click requests the optional OS permission. Never prompt while recording.

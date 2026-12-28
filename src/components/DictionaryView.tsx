@@ -14,14 +14,12 @@ interface DictionaryRowProps {
   word: string;
   onEdit: (oldWord: string, newWord: string) => void;
   onRemove: (word: string) => void;
-  learned?: boolean;
 }
 
 const DictionaryRowInner: React.FC<DictionaryRowProps> = ({
   word,
   onEdit,
   onRemove,
-  learned,
 }) => {
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState(word);
@@ -77,7 +75,6 @@ const DictionaryRowInner: React.FC<DictionaryRowProps> = ({
         ) : (
           <p className="text-xs text-foreground/80 leading-relaxed font-normal">
             {word}
-            {learned && <span className="ml-2 text-muted-foreground">Learned locally</span>}
           </p>
         )}
       </div>
@@ -109,7 +106,7 @@ const DictionaryRowInner: React.FC<DictionaryRowProps> = ({
 const DictionaryRow = React.memo(DictionaryRowInner);
 
 const DictionaryView: React.FC = () => {
-  const { dictionary, addWord, removeWord, editWord, learnedWords } = useVocabulary();
+  const { dictionary, addWord, removeWord, editWord } = useVocabulary();
   const [draft, setDraft] = useState("");
 
   const submit = () => {
@@ -157,7 +154,6 @@ const DictionaryView: React.FC = () => {
           <DictionaryRow
             key={word}
             word={word}
-            learned={learnedWords?.includes(word)}
             onEdit={editWord}
             onRemove={removeWord}
           />

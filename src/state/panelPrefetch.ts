@@ -21,7 +21,6 @@ export type SettingsSnapshot = {
   showInDock: boolean;
   autoSpace: boolean;
   screenContext: boolean;
-  learnFromEdits: boolean;
 };
 
 export type MicSnapshot = {
@@ -80,15 +79,14 @@ export async function loadSettingsSnapshot(): Promise<SettingsSnapshot> {
         }
       })(),
       (async () => {
-        // Both read the screen, so an unknown state shows as off.
+        // This reads the screen, so an unknown state shows as off.
         try {
           const result = await window.localContext?.getSettings?.();
           return {
             screenContext: result?.screenContext === true,
-            learnFromEdits: result?.learnFromEdits === true,
           };
         } catch {
-          return { screenContext: false, learnFromEdits: false };
+          return { screenContext: false };
         }
       })(),
     ]);

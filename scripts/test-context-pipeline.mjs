@@ -20,9 +20,8 @@ try {
   await build({ stdin: { contents: [
     'export { normalizeTranscript, prepareTranscriptPostprocessing } from "./src/main/transcriptPostprocessing";',
     'export { ScreenContextSession } from "./src/main/screenContextSession";',
-    'export { editLearningCandidate } from "./src/main/editLearningCandidate";',
   ].join("\n"), resolveDir: root }, outfile: modulePath, bundle: true, platform: "node", format: "esm" });
-  const { normalizeTranscript, prepareTranscriptPostprocessing, ScreenContextSession, editLearningCandidate } = await import(pathToFileURL(modulePath).href);
+  const { normalizeTranscript, prepareTranscriptPostprocessing, ScreenContextSession } = await import(pathToFileURL(modulePath).href);
   const session = new ScreenContextSession();
   const raw = process.argv[2] ? JSON.parse(await fs.readFile(process.argv[2], "utf8")).results[0].raw : "Use D flash two for this project.";
   const expected = raw.replace(/D flash(?: two|2)/u, "DFlash2");
@@ -44,8 +43,6 @@ try {
     if (sample.scale === 1.5) assert.equal(corrected, expected, "OCR to final text failed at fixture scale");
     rows.push({ fontPoints: sample.fontPoints, scale: sample.scale, dark: sample.dark, ocrMs: sample.ms, correctionMs, passed: corrected === expected, corrected });
   }
-  assert.deepEqual(editLearningCandidate("Use D flash two.", "Use DFlash2.", ["DFlash2"]), { from: "D flash two", to: "DFlash2" });
-  assert.equal(editLearningCandidate("Use DFlash3.", "Use DFlash2.", ["DFlash2"]), null);
   const report = { scope: "Synthetic OCR -> native name extraction -> session freeze -> real correction. No live AX, microphone, or paste test.", raw, expected, nameAssertions: matrix.nameAssertions, cases: rows };
   console.log(JSON.stringify(report, null, 2));
 } finally {

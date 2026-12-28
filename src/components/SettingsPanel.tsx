@@ -244,9 +244,6 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
   const [screenContext, setScreenContext] = useState<boolean | null>(
     () => settingsSnapshot?.screenContext ?? null,
   );
-  const [learnFromEdits, setLearnFromEdits] = useState<boolean | null>(
-    () => settingsSnapshot?.learnFromEdits ?? null,
-  );
   const [appVersion, setAppVersion] = useState<string>(
     () => settingsSnapshot?.appVersion ?? "",
   );
@@ -263,7 +260,6 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
       setShowInDock(snapshot.showInDock);
       setAutoSpace(snapshot.autoSpace);
       setScreenContext(snapshot.screenContext);
-      setLearnFromEdits(snapshot.learnFromEdits);
     });
     return () => {
       isMounted = false;
@@ -592,36 +588,6 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                         icon={
                           <SfIcon
                             name="text.viewfinder"
-                            size={16}
-                            className="text-primary/70"
-                          />
-                        }
-                        inGroup
-                      />
-
-                      <Toggle
-                        label="Learn Corrections"
-                        description="Add names you correct to the dictionary"
-                        enabled={learnFromEdits}
-                        onChange={async (enabled) => {
-                          setLearnFromEdits(enabled);
-                          try {
-                            const saved =
-                              await window.localContext?.setSettings({
-                                learnFromEdits: enabled,
-                              });
-                            if (saved) setLearnFromEdits(saved.learnFromEdits);
-                          } catch (error) {
-                            setLearnFromEdits(!enabled);
-                            console.error(
-                              "[Settings] Failed to set correction learning:",
-                              error,
-                            );
-                          }
-                        }}
-                        icon={
-                          <SfIcon
-                            name="text.badge.plus"
                             size={16}
                             className="text-primary/70"
                           />

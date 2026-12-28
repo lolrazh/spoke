@@ -3,14 +3,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { WebContents } from "electron";
 const mocks = vi.hoisted(() => ({
   on: new Map<string, (...args: any[]) => any>(), handlers: new Map<string, (...args: any[]) => any>(),
-  warm: vi.fn(), begin: vi.fn(), end: vi.fn(), stop: vi.fn(), stopLearning: vi.fn(), save: vi.fn(),
+  warm: vi.fn(), begin: vi.fn(), end: vi.fn(), stop: vi.fn(), save: vi.fn(),
 }));
 vi.mock("electron", () => ({ ipcMain: {
   on: (name: string, fn: (...args: any[]) => any) => mocks.on.set(name, fn),
   handle: (name: string, fn: (...args: any[]) => any) => mocks.handlers.set(name, fn),
 } }));
 vi.mock("../screenContext", () => ({ beginScreenContext: mocks.begin, endScreenContext: mocks.end, stopScreenContext: mocks.stop, prewarmScreenContext: mocks.warm }));
-vi.mock("../pasteDaemon", () => ({ stopEditLearning: mocks.stopLearning }));
 vi.mock("../preferences", () => ({ saveAppPreferences: mocks.save }));
 vi.mock("../helperPaths", () => ({ getHelperPath: () => "/unused/helper" }));
 import { state } from "../windowState";
@@ -32,12 +31,11 @@ describe("context IPC ownership", () => {
     expect(mocks.end).toHaveBeenCalledWith("speech");
     expect(a.listenerCount("destroyed")).toBe(0);
   });
-  it("reads no screen and still stops edit watching until screen context is turned on", () => {
-    expect(mocks.handlers.get("context:settings")!({})).toEqual({ screenContext: false, learnFromEdits: false });
+  it("reads no screen until screen context is turned on", () => {
+    expect(mocks.handlers.get("context:settings")!({})).toEqual({ screenContext: false });
     const a = owner();
     mocks.on.get("context:begin")!({ sender: a }, "disabled");
     expect(mocks.begin).not.toHaveBeenCalled();
-    expect(mocks.stopLearning).toHaveBeenCalledOnce();
     mocks.on.get("context:end")!({ sender: a }, "disabled");
   });
   it("prepares the worker when enabled and stops it when disabled", () => {
@@ -48,8 +46,8 @@ describe("context IPC ownership", () => {
   });
   it("rolls back settings when persistence fails", () => {
     mocks.save.mockReturnValue(false);
-    const result = mocks.handlers.get("context:set-settings")!({}, { screenContext: true, learnFromEdits: true });
-    expect(result).toEqual({ screenContext: false, learnFromEdits: false });
+    const result = mocks.handlers.get("context:set-settings")!({}, { screenContext: true });
+    expect(result).toEqual({ screenContext: false });
     expect(state.appPreferences).toEqual({});
     expect(mocks.warm).not.toHaveBeenCalled();
   });

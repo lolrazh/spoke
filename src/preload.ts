@@ -293,11 +293,6 @@ contextBridge.exposeInMainWorld("electron", {
   // Vocabulary dictionary (words/phrases used to correct transcripts)
   getVocabularyDictionary: (): Promise<{ dictionary: string[] }> =>
     ipcRenderer.invoke("vocabulary:get-dictionary"),
-  onVocabularyChanged: (callback: () => void) => {
-    const listener = () => callback();
-    ipcRenderer.on("vocabulary:changed", listener);
-    return () => ipcRenderer.removeListener("vocabulary:changed", listener);
-  },
   addVocabularyEntry: (value: string) =>
     ipcRenderer.invoke("vocabulary:add-entry", { value }),
   updateVocabularyEntry: (currentValue: string, nextValue: string) =>
@@ -375,6 +370,6 @@ contextBridge.exposeInMainWorld("localContext", {
   begin: (id: string) => ipcRenderer.send("context:begin", id),
   end: (id: string) => ipcRenderer.send("context:end", id),
   getSettings: () => ipcRenderer.invoke("context:settings"),
-  setSettings: (value: { screenContext?: boolean; learnFromEdits?: boolean }) => ipcRenderer.invoke("context:set-settings", value),
+  setSettings: (value: { screenContext?: boolean }) => ipcRenderer.invoke("context:set-settings", value),
   requestScreenPermission: () => ipcRenderer.invoke("context:request-screen"),
 });

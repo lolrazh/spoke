@@ -40,7 +40,7 @@ describe("components/SettingsPanel behavior", () => {
       }),
       openSystemPreferences: async () => {},
     };
-    let context = { screenContext: false, learnFromEdits: false };
+    let context = { screenContext: false };
     (window as any).localContext = {
       getSettings: vi.fn(async () => context),
       setSettings: vi.fn(async (value: Partial<typeof context>) => {
@@ -121,8 +121,7 @@ describe("components/SettingsPanel behavior", () => {
     });
 
     const switches = Array.from(container.querySelectorAll(".switch-track"));
-    // Defaults group order: Floating Bar, Dock, Auto-Space, Screen Context,
-    // Learn Corrections
+    // Defaults group order: Floating Bar, Dock, Auto-Space, Screen Context
     const screenContextSwitch = switches[3] as HTMLElement;
     expect(screenContextSwitch.getAttribute("aria-checked")).toBe("false");
     const context = (window as any).localContext;
@@ -149,27 +148,6 @@ describe("components/SettingsPanel behavior", () => {
     });
     // Turning it off never prompts.
     expect(context.requestScreenPermission).toHaveBeenCalledOnce();
-
-    unmount();
-  }, 10_000);
-
-  it("saves correction learning separately from screen context", async () => {
-    const SettingsPanel = (await import("./SettingsPanel")).default;
-    const { container, unmount } = render(React.createElement(SettingsPanel));
-    await act(async () => {
-      await Promise.resolve();
-    });
-
-    const switches = Array.from(container.querySelectorAll(".switch-track"));
-    const learnSwitch = switches[4] as HTMLElement;
-    expect(learnSwitch.getAttribute("aria-checked")).toBe("false");
-    await act(async () => {
-      learnSwitch.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-      await Promise.resolve();
-    });
-    const context = (window as any).localContext;
-    expect(context.setSettings).toHaveBeenCalledWith({ learnFromEdits: true });
-    expect(context.requestScreenPermission).not.toHaveBeenCalled();
 
     unmount();
   }, 10_000);
