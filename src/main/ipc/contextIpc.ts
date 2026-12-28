@@ -1,11 +1,10 @@
 import { ipcMain, type WebContents } from "electron";
 import { spawn } from "node:child_process";
-import { beginScreenContext, endScreenContext, markScreenContextSpeechStopped, stopScreenContext, prewarmScreenContext } from "../screenContext";
+import { beginScreenContext, endScreenContext, stopScreenContext, prewarmScreenContext } from "../screenContext";
 import { state } from "../windowState";
 import { saveAppPreferences } from "../preferences";
 import { getHelperPath } from "../helperPaths";
 import { stopEditLearning } from "../pasteDaemon";
-import { beginContextDebug, recordContextDebug, recordContextOutcome, finishContextAudio, startContextRecorder } from "../contextDebug";
 
 let active: { id: string; owner: WebContents; dispose: () => void } | null = null;
 const validId = (id: unknown): id is string => typeof id === "string" && /^[\w-]{1,80}$/u.test(id);
@@ -21,18 +20,14 @@ export function ownsScreenContext(owner: WebContents, id?: string): string | und
 }
 
 export function registerContextIpc(): void {
-  startContextRecorder();
   ipcMain.on("context:begin", (event, id: unknown) => {
     if (!validId(id)) return;
     stopEditLearning();
     active?.dispose();
-    beginContextDebug(id, { screenContext: screenContextEnabled(), learnFromEdits: state.appPreferences.learnFromEdits === true });
     const owner = event.sender;
     const dispose = () => {
       if (active?.id !== id || active.owner !== owner) return;
       endScreenContext(id);
-      finishContextAudio(id);
-      recordContextDebug(id, "end", {});
       active = null;
       if (!owner.isDestroyed()) {
         owner.removeListener("destroyed", dispose);
@@ -45,12 +40,6 @@ export function registerContextIpc(): void {
     owner.once("render-process-gone", dispose);
     owner.once("did-start-loading", dispose);
     if (screenContextEnabled()) beginScreenContext(id);
-  });
-  ipcMain.on("context:freeze", (event, id: string) => {
-    if (ownsScreenContext(event.sender, id)) markScreenContextSpeechStopped(id);
-  });
-  ipcMain.on("context:outcome", (event, id: string, text: unknown) => {
-    if (ownsScreenContext(event.sender, id) && typeof text === "string") recordContextOutcome(id, text);
   });
   ipcMain.on("context:end", (event, id: string) => {
     if (ownsScreenContext(event.sender, id)) active?.dispose();

@@ -163,9 +163,7 @@ declare global {
       cb: (payload: ActiveDisplayPayload) => void,
     ) => () => void;
     localContext?: {
-      outcome?: (id: string, text: string) => void;
       begin: (id: string) => void;
-      freeze: (id: string) => void;
       end: (id: string) => void;
       getSettings: () => Promise<{ screenContext: boolean; learnFromEdits: boolean }>;
       setSettings: (value: { screenContext?: boolean; learnFromEdits?: boolean }) => Promise<{ screenContext: boolean; learnFromEdits: boolean }>;

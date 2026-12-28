@@ -1,5 +1,5 @@
 import type { LocalModelFamily } from "../types/shared";
-import type { CorrectionTrace } from "../../shared/contextDebug";
+import type { CorrectionTrace } from "../../shared/correctionTrace";
 import {
   correctTranscript,
   prepareDictionaryCorrection,

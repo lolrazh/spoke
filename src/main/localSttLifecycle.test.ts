@@ -203,9 +203,7 @@ describe("localSttLifecycle", () => {
     mocks.getModelFamily.mockReturnValue("parakeet");
     const { transcribeWithLocalSidecar } = await importLifecycle();
     const { screenContextSession: session } = await import("./screenContextSession");
-    const { markScreenContextSpeechStopped } = await import("./screenContext");
     session.begin("in-flight");
-    markScreenContextSpeechStopped("in-flight");
     mocks.transcribeLocal.mockImplementation(async () => {
       expect(session.accept("in-flight", ["DFlash2"])).toBe(true);
       return { text: "T flash two.", metrics: {} };

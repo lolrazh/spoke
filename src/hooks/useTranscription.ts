@@ -476,7 +476,6 @@ export function useTranscription(
       reconcileLiveTranscript: boolean;
     }) => {
       const finalText = result.text;
-      if (screenContextIdRef.current) window.localContext?.outcome?.(screenContextIdRef.current, finalText);
 
       // Only a provider that emitted live hypotheses can reconcile one with
       // the authoritative result. Batch models publish the final result to
@@ -535,7 +534,6 @@ export function useTranscription(
       return;
     stopInFlightRef.current = true;
     const screenContextId = screenContextIdRef.current;
-    if (screenContextId) window.localContext?.freeze(screenContextId);
     // cancel() bumps the generation; once it no longer matches, this pipeline
     // must not touch state, history, or the clipboard.
     const generation = stopGenerationRef.current;

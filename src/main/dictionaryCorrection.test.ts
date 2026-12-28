@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { correctTranscript } from "./dictionaryCorrection";
 import { isDictionaryWord } from "./dictionaryMembership";
-import type { CorrectionTrace } from "../../shared/contextDebug";
+import type { CorrectionTrace } from "../../shared/correctionTrace";
 
 describe("main/dictionaryCorrection", () => {
   it("records phrase decisions without changing the normal correction result", () => {

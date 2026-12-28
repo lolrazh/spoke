@@ -199,11 +199,10 @@ describe("useTranscription", () => {
     expect(result.current.error).toBe(null);
   });
 
-  it("starts context without waiting and freezes it before transcription", async () => {
+  it("starts context without waiting and ends it after transcription", async () => {
     const calls: string[] = [];
     window.localContext = {
       begin: vi.fn(() => { calls.push("begin"); }),
-      freeze: vi.fn(() => { calls.push("freeze"); }),
       end: vi.fn(() => { calls.push("end"); }),
       getSettings: vi.fn(), setSettings: vi.fn(), requestScreenPermission: vi.fn(),
     };
@@ -216,7 +215,7 @@ describe("useTranscription", () => {
     expect(window.localContext.begin).toHaveBeenCalledOnce();
     const id = vi.mocked(window.localContext.begin).mock.calls[0][0];
     await act(async () => { await result.current.stop(); });
-    expect(calls).toEqual(["begin", "freeze", "transcribe", "end"]);
+    expect(calls).toEqual(["begin", "transcribe", "end"]);
     expect(window.stt.transcribeLocal).toHaveBeenCalledWith("test-model", expect.anything(), expect.any(String), id);
   });
 

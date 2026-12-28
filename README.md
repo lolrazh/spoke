@@ -90,7 +90,7 @@ Settings has two independent switches. Both are off until you turn them on:
   turn the switch on. It reads the visible portion of the
   target window on the display with the largest overlap, at 1–1.5 pixels per
   point, with an 8-million-pixel limit. An oversized window is
-  cropped around its centre; debug records show when that limit clipped it.
+  cropped around its centre.
   It does not reduce a full window to a small, unreadable image.
 - **Learn Corrections** first checks that the exact pasted text
   appears in the same Accessibility field. It watches that field for up to
@@ -189,49 +189,18 @@ clang -x objective-c -fobjc-arc -framework AppKit -framework ApplicationServices
 The benchmark uses a synthetic image. Its time includes OCR and name tagging,
 but excludes screen capture and IPC. It is not an end-to-end latency guarantee.
 
-### Save and inspect context tests
-
-A development launch can save each dictation as a local test run. It has no
-controls in the app and never runs in a packaged build. Runs stay in
-`context-debug` under Electron's user-data directory and nothing is uploaded.
-
-For a development-only live test, a launch flag can start the same local set:
-
-```sh
-SPOKE_CONTEXT_TEST_SET="Virtual display live tests" SPOKE_CONTEXT_TEST_AUDIO=1 npm start
-```
-
-Omit the audio flag to save text and images only. Packaged apps ignore both
-flags. Restart without these flags when the test is complete.
-
-Debug mode does extra work, so use it to diagnose accuracy, not to measure
-normal-mode performance. File writes do not block on the dictation path. PNG
-encoding happens after the native worker sends the normal context result.
-
-Replay saved text with the current name extractor and correction code:
-
-```sh
-node scripts/replay-context-debug.mjs "/path/to/test-set"
-```
-
-This creates a `replay-*.json` comparison report in the same set. It does not
-re-decode audio, change the dictionary, or change the original test records.
-It reports new extracted terms separately; correction replay uses each run's
-saved dictionary to isolate changes in the correction algorithm.
-
 Run the offline image-to-text integration probe:
 
 ```sh
-node scripts/test-context-pipeline.mjs /tmp/spoke-context-checks
+node scripts/test-context-pipeline.mjs
 ```
 
 This checks native name extraction, 12 light/dark OCR fixtures, session freeze,
-local text correction, edit-candidate filtering, and saved-set reload. It saves
-the failing cases too. Small dark text at 1 pixel per point can still be read
-incorrectly by Vision fast mode; the tested 1.5x fixtures pass. These fixtures
-do not verify live Accessibility capture, microphone input, or paste into an
-external app. Optional second and third arguments accept a local ASR report
-(`results[0].raw`) and its 16 kHz mono PCM16 WAV file.
+local text correction, and edit-candidate filtering, and prints a report. Small
+dark text at 1 pixel per point can still be read incorrectly by Vision fast
+mode; the tested 1.5x fixtures pass. These fixtures do not verify live
+Accessibility capture, microphone input, or paste into an external app. An
+optional argument accepts a local ASR report (`results[0].raw`).
 
 To test a screenshot with the production crop policy, save the raw transcript
 and expected result in two text files, then run:

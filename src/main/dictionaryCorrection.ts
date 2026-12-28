@@ -1,7 +1,7 @@
 import { doubleMetaphone } from "double-metaphone";
 import { distance } from "fastest-levenshtein";
 import subtlexWords from "subtlex-word-frequencies";
-import type { CorrectionTrace } from "../../shared/contextDebug";
+import type { CorrectionTrace } from "../../shared/correctionTrace";
 import { identifierSpellingKey, sameDigits } from "./identifierSpelling";
 
 const MIN_TOKEN_LENGTH = 4;

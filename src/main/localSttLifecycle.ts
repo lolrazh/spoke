@@ -25,8 +25,6 @@ import { getVocabularyDictionary } from "./vocabularyService";
 import { screenContextSession } from "./screenContextSession";
 import { contextDictionary } from "./contextVocabulary";
 import { freezeScreenContext } from "./screenContext";
-import { contextDebugEnabled, recordContextDebug, recordContextAudio, finishContextAudio } from "./contextDebug";
-import type { CorrectionTrace } from "../../shared/contextDebug";
 import { state } from "./windowState";
 import { buildSTTPrompt } from "../../shared/sttPrompt";
 import { getModelFamily } from "./localModelContract";
@@ -60,19 +58,9 @@ async function normalizeTranscriptForModel(
   text: string,
   modelId: string,
   dictionary: readonly string[],
-  contextId?: string,
   decoderOwned: readonly string[] = [],
 ): Promise<string> {
-  const trace: CorrectionTrace[] | undefined = contextDebugEnabled(contextId) ? [] : undefined;
-  const corrected = await normalizeTranscript(text, getModelFamily(modelId), dictionary, trace, decoderOwned);
-  if (trace) {
-    const owned = new Set(decoderOwned.map(term => term.toLowerCase()));
-    recordContextDebug(contextId, "correction", {
-      modelId, raw: text, corrected, dictionary: dictionary.slice(0, 2000), decoderOwned,
-      replacementTerms: dictionary.filter(term => !owned.has(term.toLowerCase())).slice(0, 2000), trace,
-    });
-  }
-  return corrected;
+  return normalizeTranscript(text, getModelFamily(modelId), dictionary, undefined, decoderOwned);
 }
 
 function logSidecarShutdownFailure(context: string, error: unknown): void {
@@ -429,19 +417,9 @@ export async function transcribeWithLocalSidecar(
     const boost = useBoost
       ? buildParakeetBoost(screenContextSession.read(contextId), getVocabularyDictionary())
       : undefined;
-    if (contextDebugEnabled(contextId)) {
-      recordContextAudio(contextId, pcmBuffer);
-      finishContextAudio(contextId);
-      recordContextDebug(contextId, "decode-request", {
-        modelId, family, prompt: usedPrompt ?? null, boost: boost ?? null,
-        vocabularyMode: family === "whisper" ? "decoder" : useBoost ? "decoder+replacement" : "replacement",
-        screenTerms: screenContextSession.read(contextId), audioBytes: pcmBuffer.length,
-      });
-    }
     const result = boost
       ? await transcribeLocal(pcmBuffer, usedPrompt, boost)
       : await transcribeLocal(pcmBuffer, usedPrompt);
-    recordContextDebug(contextId, "decode-result", { raw: result.text, metrics: result.metrics });
     if (boost && result.metrics?.parakeet_word_boost !== 1) {
       throw new Error("The local runtime does not support Parakeet word boosting. Run npm run setup:stt and restart Spoke.");
     }
@@ -454,7 +432,7 @@ export async function transcribeWithLocalSidecar(
       : contextDictionary(contextId);
     return {
       ...result,
-      text: await normalizeTranscriptForModel(result.text, modelId, dictionary, contextId, boost?.terms),
+      text: await normalizeTranscriptForModel(result.text, modelId, dictionary, boost?.terms),
     };
   } finally {
     releaseTranscriptionLease();
@@ -503,7 +481,6 @@ export async function beginLocalStreamingSession(
   let sidecarSession: LocalStreamingSession;
   try {
     throwIfAborted();
-    recordContextDebug(contextId, "decode-request", { modelId, family: "nemotron", prompt: null, streaming: true });
     sidecarSession = await startLocalStream(onPartial);
     if (signal?.aborted) {
       sidecarSession.cancel();
@@ -524,12 +501,10 @@ export async function beginLocalStreamingSession(
   };
 
   return {
-    push: (pcmBuffer) => { recordContextAudio(contextId, pcmBuffer); return sidecarSession.push(pcmBuffer); },
+    push: (pcmBuffer) => sidecarSession.push(pcmBuffer),
     async finish() {
       try {
         const result = await sidecarSession.finish();
-        finishContextAudio(contextId);
-        recordContextDebug(contextId, "decode-result", { raw: result.text, metrics: result.metrics });
         if (contextId) freezeScreenContext(contextId);
         const dictionary = contextDictionary(contextId);
         return {
@@ -538,7 +513,6 @@ export async function beginLocalStreamingSession(
             result.text,
             modelId,
             dictionary,
-            contextId,
           ),
         };
       } finally {

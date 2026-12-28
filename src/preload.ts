@@ -372,9 +372,7 @@ ipcRenderer.on("collapse-request", () => {
 
 // Context messages never wait on capture or OCR.
 contextBridge.exposeInMainWorld("localContext", {
-  outcome: (id: string, text: string) => ipcRenderer.send("context:outcome", id, text),
   begin: (id: string) => ipcRenderer.send("context:begin", id),
-  freeze: (id: string) => ipcRenderer.send("context:freeze", id),
   end: (id: string) => ipcRenderer.send("context:end", id),
   getSettings: () => ipcRenderer.invoke("context:settings"),
   setSettings: (value: { screenContext?: boolean; learnFromEdits?: boolean }) => ipcRenderer.invoke("context:set-settings", value),

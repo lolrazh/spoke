@@ -3,7 +3,6 @@ import { existsSync } from "node:fs";
 import { getHelperPath } from "./helperPaths";
 import { screenContextSession } from "./screenContextSession";
 import { contextDictionary, clearContextVocabulary } from "./contextVocabulary";
-import { contextDebugEnabled, recordContextDebug, recordNativeContextDebug } from "./contextDebug";
 
 let child: ChildProcessWithoutNullStreams | null = null;
 let deadline: ReturnType<typeof setTimeout> | undefined;
@@ -72,9 +71,6 @@ function startWorker(warmVision: boolean): void {
         const result = JSON.parse(line);
         if (result.event === "warm-ready") continue;
         if (result.event === "accurate-failed") { replaceRequested = true; replaceWorkerWhenIdle(); continue; }
-        if (result.event === "debug-stage") { recordContextDebug(result.id, "capture-stage", { stage: result.stage, nativeMs: result.ms }); continue; }
-        if (result.event === "debug") { recordNativeContextDebug(result.id, result); continue; }
-        recordContextDebug(result.id, "capture-result", { source: result.source, status: result.status, nativeMs: result.ms, terms: result.terms });
         if (result.status === "target-changed") {
           screenContextSession.invalidate(result.id);
           clearContextVocabulary();
@@ -87,7 +83,6 @@ function startWorker(warmVision: boolean): void {
           pendingId = null;
         }
         const accepted = screenContextSession.accept(result.id, result.terms);
-        recordContextDebug(result.id, "context-acceptance", { accepted, terms: screenContextSession.read(result.id) });
         if (accepted) contextDictionary(result.id);
         // Never log pixels, screen text, window titles, or the extracted terms.
         console.info("[Context] Local capture", {
@@ -117,25 +112,19 @@ export function beginScreenContext(id: string): void {
   clearContextVocabulary();
   screenContextSession.begin(id);
   startWorker(false);
-  if (!child) { recordContextDebug(id, "capture-unavailable", {}); return; }
+  if (!child) return;
   pendingId = id;
-  child.stdin.write(JSON.stringify({ command: "capture", id, debug: contextDebugEnabled(id) }) + "\n");
+  child.stdin.write(JSON.stringify({ command: "capture", id }) + "\n");
   deadline = setTimeout(() => {
-    recordContextDebug(id, "capture-timeout", { deadlineMs: DEADLINE_MS });
     screenContextSession.freeze(id);
     stopScreenContext();
   }, DEADLINE_MS);
   deadline.unref?.();
 }
 
-export function markScreenContextSpeechStopped(id: string): void {
-  if (screenContextSession.owns(id)) recordContextDebug(id, "speech-stopped", { termsReady: screenContextSession.read(id) });
-}
-
 /** Take what is ready at the point of use. Never wait for the capture worker. */
 export function freezeScreenContext(id: string): void {
   if (!screenContextSession.owns(id)) return;
-  recordContextDebug(id, "context-frozen", { termsReady: screenContextSession.read(id) });
   screenContextSession.freeze(id);
 }
 

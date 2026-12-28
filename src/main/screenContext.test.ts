@@ -30,21 +30,11 @@ describe.runIf(process.platform === "darwin")("context helper deadlines", () => 
     expect(session.read("a")).toEqual([]);
     service.stopScreenContext();
   });
-  it("keeps the capture pending when a diagnostic stage arrives", async () => {
-    const { worker, service, session } = await setup();
-    service.beginScreenContext("a");
-    worker.stdout.emit("data", JSON.stringify({ event: "debug-stage", id: "a", stage: "screenshot-ready", ms: 120 }) + "\n");
-    expect(session.read("a")).toEqual([]);
-    expect(mocks.prepare).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(8000);
-    expect(worker.kill).toHaveBeenCalledWith("SIGKILL");
-    service.stopScreenContext();
-  });
   it("does not put synthetic OCR ahead of a cold on-demand capture", async () => {
     const { worker, service } = await setup();
     service.beginScreenContext("a");
     const requests = String(worker.stdin.read()).trim().split("\n").map(line => JSON.parse(line));
-    expect(requests).toEqual([{ command: "capture", id: "a", debug: false }]);
+    expect(requests).toEqual([{ command: "capture", id: "a" }]);
     service.stopScreenContext();
   });
   it("warms during idle preparation and reuses that worker for capture", async () => {
@@ -84,7 +74,6 @@ describe.runIf(process.platform === "darwin")("context helper deadlines", () => 
   it("accepts an in-flight result after speech stops until correction consumes it", async () => {
     const { worker, service, session } = await setup();
     service.beginScreenContext("a");
-    service.markScreenContextSpeechStopped("a");
     worker.stdout.emit("data", JSON.stringify({ id: "a", status: "ready", terms: ["DFlash2"] }) + "\n");
     service.freezeScreenContext("a");
     expect(session.read("a")).toEqual(["DFlash2"]);
