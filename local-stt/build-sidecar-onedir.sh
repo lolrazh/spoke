@@ -25,6 +25,10 @@ fi
 echo "Building spoke-stt onedir sidecar bundle..."
 rm -rf build/onedir dist-ondir
 
+# mlx-audio lists its own package folder on import. PyInstaller keeps pure
+# Python modules in an archive, so ship one real file to make the folder exist.
+MLX_AUDIO_REGISTRY="$(python -c 'import importlib.util as u; print(u.find_spec("mlx_audio.registry").origin)')"
+
 pyinstaller \
   --onedir \
   --name spoke-stt \
@@ -40,6 +44,7 @@ pyinstaller \
   --collect-all tokenizers \
   --collect-all parakeet_mlx \
   --collect-data mlx_whisper \
+  --add-data "$MLX_AUDIO_REGISTRY:mlx_audio" \
   --collect-submodules tiktoken_ext \
   --exclude-module torch \
   --exclude-module torchvision \
@@ -61,6 +66,7 @@ pyinstaller \
   --hidden-import mlx_whisper.whisper \
   --hidden-import nemotron_streaming \
   --hidden-import mlx_audio.stt.models.nemotron_asr \
+  --hidden-import mlx_audio.stt.models.cohere_asr_v2 \
   --hidden-import tiktoken \
   --hidden-import tiktoken_ext.openai_public \
   sidecar.py
