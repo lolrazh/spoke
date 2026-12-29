@@ -76,7 +76,7 @@ describe("localSttLifecycle", () => {
     });
     const result = await transcribeWithLocalSidecar("current-model", Buffer.from([1, 2]), undefined, "boost");
     // The saved dictionary supplies spelling, never extra decoder terms.
-    expect(mocks.transcribeLocal).toHaveBeenCalledWith(Buffer.from([1, 2]), undefined, {
+    expect(mocks.transcribeLocal).toHaveBeenCalledWith(Buffer.from([1, 2]), undefined, undefined, {
       terms: ["DFlash2", "NVFP4"], strength: 4,
     });
     expect(result.text).toBe("Use DFlash2 with GitHub, not D flash two or NBFP4.");
@@ -95,7 +95,7 @@ describe("localSttLifecycle", () => {
     session.accept("limit", [...first, "DFlash2"]);
     mocks.transcribeLocal.mockResolvedValue({ text: "D flash two.", metrics: { parakeet_word_boost: 1 } });
     const result = await transcribeWithLocalSidecar("current-model", Buffer.from([1, 2]), undefined, "limit");
-    expect(mocks.transcribeLocal.mock.calls[0][2]).toEqual({ terms: first, strength: 4 });
+    expect(mocks.transcribeLocal.mock.calls[0][3]).toEqual({ terms: first, strength: 4 });
     expect(result.text).toBe("DFlash2.");
   });
 
@@ -112,7 +112,7 @@ describe("localSttLifecycle", () => {
       return { text: "T flash two.", metrics: { parakeet_word_boost: 1 } };
     });
     const result = await transcribeWithLocalSidecar("current-model", Buffer.from([1, 2]), undefined, "late");
-    expect(mocks.transcribeLocal.mock.calls[0][2]).toEqual({ terms: [], strength: 4 });
+    expect(mocks.transcribeLocal.mock.calls[0][3]).toEqual({ terms: [], strength: 4 });
     expect(result.text).toBe("DFlash2.");
     expect(session.accept("late", ["TooLate"])).toBe(false);
   });
@@ -142,8 +142,23 @@ describe("localSttLifecycle", () => {
     mocks.transcribeLocal.mockResolvedValue({ text: "D flash two.", metrics: { parakeet_word_boost: 1 } });
     const { transcribeWithLocalSidecar } = await importLifecycle();
     const result = await transcribeWithLocalSidecar("current-model", Buffer.from([1, 2]));
-    expect(mocks.transcribeLocal.mock.calls[0][2]).toEqual({ terms: [], strength: 4 });
+    expect(mocks.transcribeLocal.mock.calls[0][3]).toEqual({ terms: [], strength: 4 });
     expect(result.text).toBe("DFlash2.");
+  });
+
+  it("fixes saved and on-screen names after Cohere decodes, without a prompt", async () => {
+    mocks.getModelStatus.mockReturnValue({ family: "cohere" });
+    mocks.getModelFamily.mockReturnValue("cohere");
+    mocks.state.appPreferences = { vocabularyDictionary: ["KoinX"] };
+    mocks.transcribeLocal.mockResolvedValue({ text: "Use D flash two with Coinex.", metrics: {} });
+    const { transcribeWithLocalSidecar } = await importLifecycle();
+    const { screenContextSession: session } = await import("./screenContextSession");
+    session.begin("cohere");
+    session.accept("cohere", ["DFlash2"]);
+    const pcm = Buffer.from([1, 2]);
+    const result = await transcribeWithLocalSidecar("current-model", pcm, "Your vocabulary includes: Spoke", "cohere");
+    expect(mocks.transcribeLocal).toHaveBeenCalledWith(pcm, undefined, undefined);
+    expect(result.text).toBe("Use DFlash2 with KoinX.");
   });
 
   it("does not reuse a prior session's terms", async () => {
@@ -158,7 +173,7 @@ describe("localSttLifecycle", () => {
     session.accept("old", ["DFlash2"]);
     session.begin("new");
     const result = await transcribeWithLocalSidecar("current-model", Buffer.from([1, 2]), undefined, "new");
-    expect(mocks.transcribeLocal.mock.calls[0][2]).toEqual({ terms: [], strength: 4 });
+    expect(mocks.transcribeLocal.mock.calls[0][3]).toEqual({ terms: [], strength: 4 });
     expect(result.text).not.toContain("DFlash2");
   });
 
@@ -178,7 +193,7 @@ describe("localSttLifecycle", () => {
     const { transcribeWithLocalSidecar } = await importLifecycle();
     const result = await transcribeWithLocalSidecar("current-model", Buffer.from([1, 2]));
     expect(mocks.transcribeLocal.mock.calls[0][1]).toContain("DFlash2");
-    expect(mocks.transcribeLocal.mock.calls[0][2]).toBeUndefined();
+    expect(mocks.transcribeLocal.mock.calls[0][3]).toBeUndefined();
     expect(result.text).toBe("Use D flash two.");
   });
   it("uses a frozen DFlash2 hint for Parakeet correction without sending a fake prompt or saving the hint", async () => {
