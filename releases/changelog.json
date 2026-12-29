@@ -1,9 +1,29 @@
 [
   {
-    "version": "0.1.36",
-    "headline": "Eight Is Enough",
-    "summary": "Parakeet now runs a more precise build of its speech model, so your dictation comes out a little more accurate and better formatted, and a little faster too.",
+    "version": "0.1.37",
+    "headline": "Small Model, Big Ears",
+    "summary": "Spoke has a new recommended speech model that is more accurate and leaves out filler words. It can also use the names on your screen to get spelling right, and the panel opens faster.",
     "items": [
+      {
+        "type": "new",
+        "title": "Meet Cohere Transcribe 2.0 Nano",
+        "description": "A new speech model that understands 14 languages and leaves out filler words. It made the fewest mistakes of our models in testing on real dictation, so it is now the one we recommend. If you already use another model, nothing changes until you pick Nano in Models."
+      },
+      {
+        "type": "new",
+        "title": "Screen Context",
+        "description": "Spoke can read names from the window you are working in and use them to fix spelling in your dictation. Everything stays on your Mac and is forgotten after each dictation. It is off until you turn it on in Settings."
+      },
+      {
+        "type": "new",
+        "title": "Choose Your Language",
+        "description": "Pick the language you speak from Select Language in the Spoke menu. English is still the default."
+      },
+      {
+        "type": "improved",
+        "title": "Tidier Settings",
+        "description": "Settings are now grouped into Dictation and Appearance, so things are easier to find."
+      },
       {
         "type": "improved",
         "title": "A More Accurate Parakeet",
@@ -13,6 +33,31 @@
         "type": "improved",
         "title": "Upgrades Itself Quietly",
         "description": "If you already have Parakeet installed, Spoke downloads the new model in the background about 30 seconds after launch and switches over between dictations. You can keep dictating the whole time, and the old model is removed once the new one is ready."
+      },
+      {
+        "type": "improved",
+        "title": "Fewer Stutters with Parakeet",
+        "description": "Parakeet now cleans up repeated and cut-off words, so a small stumble no longer ends up in your text."
+      },
+      {
+        "type": "improved",
+        "title": "The Older Cohere Model Moves to Nano",
+        "description": "If you use the previous Cohere model, Spoke downloads Nano to replace it soon after you update. Cohere dictation is not available until that download finishes, but any other model you have installed still works."
+      },
+      {
+        "type": "performance",
+        "title": "A Faster Panel",
+        "description": "The panel opens faster, and switching between sections no longer shows a loading message."
+      },
+      {
+        "type": "fixed",
+        "title": "Steadier Floating Bar",
+        "description": "The floating bar no longer jumps around when one display sits above another."
+      },
+      {
+        "type": "fixed",
+        "title": "Dictation No Longer Gets Stuck",
+        "description": "If an app ignored a paste, Spoke could stop inserting every dictation after it. That no longer happens."
       }
     ]
   },
