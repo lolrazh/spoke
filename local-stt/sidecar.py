@@ -4,15 +4,16 @@ Spoke MLX STT sidecar supporting Whisper, Cohere, Parakeet, and Nemotron ASR.
 
 The engine family is selected with --family {whisper,cohere,parakeet,nemotron} (default
 whisper for back-compat). Whisper uses mlx_whisper (large-v3 turbo 4-bit);
-Cohere uses mlx-speech (CohereAsrModel); Parakeet uses parakeet-mlx (TDT 0.6b
-v2, 6-bit). Heavy per-family imports are loaded lazily so that selecting one
+Cohere uses mlx-audio (Transcribe 2.0 Nano); Parakeet uses parakeet-mlx (TDT 0.6b
+v2, 8-bit). Heavy per-family imports are loaded lazily so that selecting one
 family never imports the others.
 
 Daemon mode loads the model once, emits {"type":"ready"}, then reads requests
 as two length-prefixed frames on stdin:
   1. A JSON metadata frame: 4-byte little-endian length + UTF-8 JSON object
-     (optional Whisper "prompt", or Parakeet "boost_terms" and
-     "boost_strength" decoder hints). An empty object ("{}") means no options.
+     (optional: Whisper "prompt", Parakeet "boost_terms" and "boost_strength"
+     decoder hints, and a "language" code or "auto"). An empty object ("{}")
+     means no options: no hints and the --language default.
   2. A raw audio frame: 4-byte little-endian length + raw PCM16 mono 16 kHz
      audio.
 A zero-length metadata frame (i.e. the 4-byte length alone, with no JSON or
@@ -50,16 +51,16 @@ WHISPER_REQUIRED_MODEL_FILES = (
     "multilingual.tiktoken",
 )
 
-# Cohere model identity / files.
-COHERE_MODEL_ID = "spokedotso/cohere-transcribe-03-2026-mlx-4bit"
-COHERE_MODEL_DISPLAY_NAME = "Cohere Transcribe 03-2026 4-bit"
-# Keep in sync with the `requiredFilePaths` for Cohere in
+# Cohere 2.0 Nano model identity / files.
+COHERE_MODEL_ID = "spokedotso/cohere-transcribe-2.0-nano-mlx-8bit"
+COHERE_MODEL_DISPLAY_NAME = "Cohere Transcribe 2.0 Nano 8-bit"
+# Keep in sync with the `requiredFilePaths` for Cohere Nano in
 # src/main/localModelContract.ts (the install-completeness gate).
 COHERE_REQUIRED_MODEL_FILES = (
     "config.json",
     "model.safetensors",
     "tokenizer.json",
-    "tokenizer.model",
+    "processor_config.json",
 )
 
 # Parakeet model identity / files.
@@ -423,6 +424,10 @@ class Engine:
         self, audio: np.ndarray, prompt: str | None = None
     ) -> None:  # pragma: no cover - interface
         raise NotImplementedError
+
+    def set_language(self, language: str | None) -> None:
+        """Set the language for the next request. None means auto-detect."""
+        self.language = language
 
     @property
     def supports_streaming(self) -> bool:
@@ -989,42 +994,36 @@ def should_skip_decoded_segment(result) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# Cohere engine (mlx-speech). Heavy import happens lazily in load().
+# Cohere 2.0 Nano engine (mlx-audio). Imports stay lazy, as for Nemotron.
 # ---------------------------------------------------------------------------
-
-
-_cohere_model_cls: Any = None
-
-
-def _import_cohere() -> None:
-    """Lazily import mlx_speech. Only the cohere path triggers this."""
-    global _cohere_model_cls
-    if _cohere_model_cls is not None:
-        return
-    from mlx_speech.generation import CohereAsrModel
-
-    _cohere_model_cls = CohereAsrModel
 
 
 class CohereEngine(Engine):
     def __init__(self, weights_dir: Path, language: str | None) -> None:
         self.weights_dir = weights_dir
         self.model_path = str(weights_dir)
-        # Cohere has no auto language detection here; treat "auto" (None) as "en".
-        self.language = language or "en"
+        self.set_language(language)
         self.model = None
         self.load_ms: int | None = None
         self.load_peak_memory_bytes = 0
 
+    def set_language(self, language: str | None) -> None:
+        self.language = language or "auto"
+
     def load(self) -> None:
-        _import_cohere()
         validate_weights_dir(self.weights_dir, COHERE_REQUIRED_MODEL_FILES)
 
         log(f"sidecar: loading {COHERE_MODEL_DISPLAY_NAME} from {self.weights_dir}")
         reset_peak_memory()
         start = time.perf_counter()
 
-        self.model = _cohere_model_cls.from_path(self.model_path)
+        from mlx_audio.stt import load
+
+        self.model = load(self.model_path, lazy=False)
+        if self.model.sample_rate != SAMPLE_RATE:
+            raise RuntimeError(
+                f"Cohere sample rate {self.model.sample_rate} != expected {SAMPLE_RATE}"
+            )
 
         self.load_ms = round((time.perf_counter() - start) * 1000)
         self.load_peak_memory_bytes = memory_snapshot()["peak_memory_bytes"]
@@ -1035,31 +1034,31 @@ class CohereEngine(Engine):
             log("sidecar: warmup disabled")
             return
         if self.model is None:
-            raise RuntimeError("Cohere model has not been loaded.")
+            raise RuntimeError("Cohere Nano model has not been loaded.")
 
         try:
             log("sidecar: warming MLX decode path")
             start = time.perf_counter()
             reset_peak_memory()
-            self.model.transcribe(
-                synthetic_warmup_audio(),
-                sample_rate=SAMPLE_RATE,
-                language=self.language,
-            )
+            self._run(synthetic_warmup_audio())
             clear_cache_if_enabled()
             warmup_ms = round((time.perf_counter() - start) * 1000)
             log(f"sidecar: warmup complete in {warmup_ms} ms")
         except Exception as exc:
             log(f"sidecar: warmup failed; continuing cold: {exc}")
 
+    def _run(self, audio: np.ndarray):
+        # "clean" leaves out hesitations and most repeated words.
+        return self.model.generate(
+            mx.array(np.asarray(audio, dtype=np.float32)),
+            language=self.language,
+            transcript_mode="clean",
+        )
+
     def transcribe(self, audio: np.ndarray, prompt: str | None = None) -> None:
-        # mlx-speech's CohereAsrModel.transcribe() (see
-        # mlx_speech.generation.cohere_asr.CohereAsrModel._decode) builds the
-        # decoder's prompt purely from fixed language/punctuation/itn tokens
-        # via tokenizer.get_decoder_prompt_ids(); there is no vocabulary,
-        # hotword, or free-text prompt/context parameter to hook into. The
-        # request-level prompt is accepted for API symmetry with WhisperEngine
-        # but intentionally ignored here.
+        # The decoder has an undocumented context slot, but filling it with a
+        # vocabulary list made it drop whole sentences. Saved words are applied
+        # to the finished text by the main process instead.
         del prompt
 
         request_start = time.perf_counter()
@@ -1088,24 +1087,19 @@ class CohereEngine(Engine):
         start = time.perf_counter()
 
         if self.model is None:
-            raise RuntimeError("Cohere model has not been loaded.")
+            raise RuntimeError("Cohere Nano model has not been loaded.")
 
-        result = self.model.transcribe(
-            np.asarray(audio, dtype=np.float32),
-            sample_rate=SAMPLE_RATE,
-            language=self.language,
-        )
+        result = self._run(audio)
         inference_ms = round((time.perf_counter() - start) * 1000)
         memory = memory_snapshot()
         clear_cache_if_enabled()
 
         transcript = str(getattr(result, "text", "") or "").strip()
-        language = getattr(result, "language", None) or self.language
         metrics = self._metrics(
             stats=stats,
             inference_ms=inference_ms,
             transcript=transcript,
-            language=language,
+            language=self.language,
             segment_count=1 if transcript else 0,
             memory=memory,
             timings={"audio_analysis_ms": audio_analysis_ms},
@@ -1541,6 +1535,9 @@ class ParakeetEngine(Engine):
         self.load_ms: int | None = None
         self.load_peak_memory_bytes = 0
 
+    def set_language(self, language: str | None) -> None:
+        del language  # English-only model.
+
     def load(self) -> None:
         _import_parakeet(self.weights_dir / "mel_filters.npy")
         install_parakeet_encoder_eval_patch()
@@ -1724,10 +1721,16 @@ class ParakeetEngine(Engine):
 class NemotronEngine(Engine):
     def __init__(self, weights_dir: Path, language: str | None) -> None:
         self.weights_dir = weights_dir
-        self.language = language or "en-US"
+        self.set_language(language)
         self.model = None
         self.load_ms: int | None = None
         self.load_peak_memory_bytes = 0
+
+    def set_language(self, language: str | None) -> None:
+        # These three have no bare-code entry in the model's language table.
+        self.language = {"ja": "ja-JP", "vi": "vi-VN", "zh": "zh-CN"}.get(
+            language or "auto", language or "auto"
+        )
 
     @property
     def supports_streaming(self) -> bool:
@@ -1936,7 +1939,15 @@ def parse_request_metadata(raw: bytes) -> dict[str, Any]:
     return parsed if isinstance(parsed, dict) else {}
 
 
-def daemon_mode(engine: Engine) -> int:
+def parse_language(value: Any, default: str | None) -> str | None:
+    """Return a language code, None for auto-detect, or the default."""
+    if not isinstance(value, str) or not value.strip():
+        return default
+    language = value.strip().lower()
+    return None if language == "auto" else language
+
+
+def daemon_mode(engine: Engine, default_language: str | None = "en") -> int:
     try:
         engine.load()
         engine.warmup()
@@ -1962,6 +1973,9 @@ def daemon_mode(engine: Engine) -> int:
         try:
             request = parse_request_metadata(metadata_raw)
             operation = request.get("op", "transcribe")
+            engine.set_language(
+                parse_language(request.get("language"), default_language)
+            )
             if operation == "stream":
                 if not engine.supports_streaming:
                     emit_error(
@@ -2074,11 +2088,11 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> int:
     args = parse_args()
-    language = args.language.strip().lower()
+    language = parse_language(args.language, "en")
     engine = build_engine(
         family=args.family,
         weights_dir=args.weights_dir.expanduser(),
-        language=None if language == "auto" else language,
+        language=language,
     )
     log(f"sidecar: family={args.family}")
     log(f"sidecar: profiling={'enabled' if is_enabled(PROFILE_MODE) else 'disabled'}")
@@ -2089,7 +2103,7 @@ def main() -> int:
 
     if args.oneshot:
         return oneshot_mode(engine)
-    return daemon_mode(engine)
+    return daemon_mode(engine, language)
 
 
 if __name__ == "__main__":

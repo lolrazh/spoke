@@ -1,3 +1,5 @@
+import { normalizeSpokenNumbers } from "./spokenNumbers";
+
 /** Join letter tokens before number cleanup can interpret them as units. */
 export function joinSpelledAcronyms(text: string): string {
   return text
@@ -22,6 +24,24 @@ export function joinSpelledAcronyms(text: string): string {
       /\bp[ \t]+r(?=[ \t]+(?:#|number\b|\d|zero\b|one\b|two\b|three\b|four\b|five\b|six\b|seven\b|eight\b|nine\b))/giu,
       "PR",
     );
+}
+
+const NUMBER_WORD =
+  "(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand)";
+const SPOKEN_PULL_REQUEST = new RegExp(
+  `\\bP\\.?[ \\t]*R\\.?((?:[ \\t]+number)?(?:[ \\t-]+${NUMBER_WORD})+)\\b(?![ \\t]+of\\b)`,
+  "giu",
+);
+
+/**
+ * Write spoken PR numbers as digits and leave every other number alone. For
+ * models that already format numbers but spell out short reference IDs.
+ */
+export function normalizeSpokenPullRequests(text: string): string {
+  return text.replace(
+    SPOKEN_PULL_REQUEST,
+    (_match, spoken: string) => normalizeSpokenNumbers(`PR${spoken.toLowerCase()}`),
+  );
 }
 
 /** A clock-shaped number immediately after a PR label is a reference ID. */

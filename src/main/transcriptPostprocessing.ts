@@ -9,6 +9,7 @@ import { normalizeSpokenNumbers, normalizeNumberUnits } from "./spokenNumbers";
 import {
   joinSpelledAcronyms,
   formatPullRequestReferences,
+  normalizeSpokenPullRequests,
 } from "./technicalTranscriptNormalizer";
 
 let prepared = false;
@@ -48,6 +49,8 @@ export function normalizeTranscript(
     }
     if (family === "parakeet")
       normalized = normalizeParakeetTranscript(normalized);
+    if (family === "cohere")
+      normalized = normalizeSpokenPullRequests(normalized);
     normalized = formatPullRequestReferences(joinSpelledAcronyms(normalized));
   } catch (error) {
     console.warn(

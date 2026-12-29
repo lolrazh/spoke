@@ -338,6 +338,7 @@ export function abortLocalTranscription(): void {
 export function transcribeLocal(
   pcmBuffer: Buffer,
   prompt?: string,
+  language?: string,
   boost?: ParakeetBoost,
 ): Promise<LocalTranscribeResult> {
   if (pcmBuffer.length > LOCAL_STT_MAX_REQUEST_BYTES) {
@@ -354,6 +355,7 @@ export function transcribeLocal(
   const request = {
     pcmBuffer,
     prompt,
+    language,
     boost: boost ? { ...boost, terms: [...boost.terms] } : undefined,
   };
   const run = () => {
@@ -366,6 +368,7 @@ export function transcribeLocal(
       requestProcess,
       requestGeneration,
       request.prompt,
+      request.language,
       request.boost,
     );
   };
@@ -382,6 +385,7 @@ function transcribeLocalOnce(
   expectedProcess: ReturnType<typeof spawn> | null,
   expectedGeneration: number,
   prompt?: string,
+  language?: string,
   boost?: ParakeetBoost,
 ): Promise<LocalTranscribeResult> {
   return new Promise((resolve, reject) => {
@@ -461,12 +465,14 @@ function transcribeLocalOnce(
     proc.once("exit", onExit);
 
     // Each request is two length-prefixed frames written to stdin: a small
-    // JSON metadata then PCM. Vocabulary hints are structured terms for
-    // Parakeet; Whisper retains its separate prompt string.
+    // JSON metadata frame, then the raw PCM frame. The metadata can hold the
+    // Whisper "prompt", structured decoder terms for Parakeet, and a language.
+    // An empty frame ("{}") means no hints, and English.
     try {
       const requestJson = Buffer.from(
         JSON.stringify({
           ...(prompt ? { prompt } : {}),
+          ...(language ? { language } : {}),
           ...(boost ? { boost_terms: boost.terms, boost_strength: boost.strength } : {}),
         }),
         "utf8",
@@ -490,6 +496,7 @@ function transcribeLocalOnce(
 /** Reserve the shared sidecar stdout/stdin pair for one live dictation. */
 export function startLocalStream(
   onPartial: (text: string) => void,
+  language?: string,
 ): Promise<LocalStreamingSession> {
   const requestGeneration = sidecarGeneration;
   const requestProcess = sidecarProcess;
@@ -508,6 +515,7 @@ export function startLocalStream(
         onPartial,
         resolveReady,
         rejectReady,
+        language,
       ),
     () =>
       runLocalStream(
@@ -516,6 +524,7 @@ export function startLocalStream(
         onPartial,
         resolveReady,
         rejectReady,
+        language,
       ),
   );
   sidecarTranscribeQueue = reservation.then(
@@ -531,6 +540,7 @@ async function runLocalStream(
   onPartial: (text: string) => void,
   resolveReady: (session: LocalStreamingSession) => void,
   rejectReady: (error: Error) => void,
+  language?: string,
 ): Promise<void> {
   if (
     expectedGeneration !== sidecarGeneration ||
@@ -826,7 +836,10 @@ async function runLocalStream(
   };
 
   try {
-    const metadata = Buffer.from(JSON.stringify({ op: "stream" }), "utf8");
+    const metadata = Buffer.from(
+      JSON.stringify({ op: "stream", ...(language ? { language } : {}) }),
+      "utf8",
+    );
     await writeFrame(metadata);
     resolveReady(session);
   } catch (error) {

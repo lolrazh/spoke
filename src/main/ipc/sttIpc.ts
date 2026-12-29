@@ -23,6 +23,7 @@ import {
   cancelInstall,
 } from "../modelManager";
 import { listModelInfos } from "../localModelContract";
+import { rebuildTrayMenu } from "../tray";
 import { scheduleLocalSidecarPrewarm } from "../windows";
 import { LocalStreamIpcController } from "./localStreamIpcController";
 import {
@@ -61,6 +62,8 @@ export function registerSttIpc(): void {
 
   ipcMain.handle("stt:set-active-model", (_event, modelId: string) => {
     selectActiveModel(modelId);
+    // Each model offers its own languages in the menu.
+    rebuildTrayMenu();
   });
 
   ipcMain.handle("stt:prewarm-local", () => {
@@ -71,11 +74,13 @@ export function registerSttIpc(): void {
 
   ipcMain.handle("stt:install-model", async (_event, modelId?: string) => {
     await installLocalModelAndSyncSidecar(modelId);
+    rebuildTrayMenu();
     scheduleLocalSidecarPrewarm("model-install", 250);
   });
 
   ipcMain.handle("stt:remove-model", async (_event, modelId?: string) => {
     await removeLocalModelAndStopSidecar(modelId);
+    rebuildTrayMenu();
   });
 
   ipcMain.handle("stt:cancel-install", (_event, modelId?: string) =>

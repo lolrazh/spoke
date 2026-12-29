@@ -252,10 +252,30 @@ describe("sidecarEngine", () => {
       });
     });
 
+    it("passes the language through the request metadata frame", async () => {
+      const { proc, engine } = await startReadySidecar();
+      const pcm = Buffer.from([9, 9, 9, 9]);
+
+      const resultPromise = engine.transcribeLocal(pcm, undefined, "de");
+      await Promise.resolve();
+      proc.stdout.emit(
+        "data",
+        Buffer.from(
+          '{"type":"done","transcript":"hi","metrics":{"inference_ms":1}}\n',
+        ),
+      );
+      await resultPromise;
+
+      const { metadataJsonBuf } = requestFrames(proc);
+      expect(JSON.parse(metadataJsonBuf.toString("utf8"))).toEqual({
+        language: "de",
+      });
+    });
+
     it("snapshots decoder terms before queueing, separately from the prompt", async () => {
       const { proc, engine } = await startReadySidecar();
       const terms = ["DFlash2", "NVFP4"];
-      const promise = engine.transcribeLocal(Buffer.from([1, 2]), undefined, { terms, strength: 4 });
+      const promise = engine.transcribeLocal(Buffer.from([1, 2]), undefined, undefined, { terms, strength: 4 });
       terms.push("TooLate");
       await Promise.resolve();
       proc.stdout.emit("data", Buffer.from('{"type":"done","transcript":"DFlash2","metrics":{}}\n'));

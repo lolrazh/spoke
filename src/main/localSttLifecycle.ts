@@ -27,6 +27,10 @@ import { contextDictionary } from "./contextVocabulary";
 import { freezeScreenContext } from "./screenContext";
 import { state } from "./windowState";
 import { buildSTTPrompt } from "../../shared/sttPrompt";
+import {
+  DEFAULT_DICTATION_LANGUAGE,
+  getDictationLanguage,
+} from "./dictationLanguage";
 import { getModelFamily } from "./localModelContract";
 import { buildParakeetBoost, parakeetBoostEnabled, withBoostedTerms } from "./parakeetBoost";
 import {
@@ -98,6 +102,12 @@ function buildWhisperPrompt(
     basePrompt: prompt,
     extraVocab: dictionary,
   });
+}
+
+/** Language to send with a request. English is the engine default, so omit it. */
+function requestLanguage(modelId: string): string | undefined {
+  const language = getDictationLanguage(modelId);
+  return language === DEFAULT_DICTATION_LANGUAGE ? undefined : language;
 }
 
 function enqueueLifecycle<T>(operation: () => Promise<T>): Promise<T> {
@@ -417,9 +427,10 @@ export async function transcribeWithLocalSidecar(
     const boost = useBoost
       ? buildParakeetBoost(screenContextSession.read(contextId), getVocabularyDictionary())
       : undefined;
+    const language = requestLanguage(modelId);
     const result = boost
-      ? await transcribeLocal(pcmBuffer, usedPrompt, boost)
-      : await transcribeLocal(pcmBuffer, usedPrompt);
+      ? await transcribeLocal(pcmBuffer, usedPrompt, language, boost)
+      : await transcribeLocal(pcmBuffer, usedPrompt, language);
     if (boost && result.metrics?.parakeet_word_boost !== 1) {
       throw new Error("The local runtime does not support Parakeet word boosting. Run npm run setup:stt and restart Spoke.");
     }
@@ -481,7 +492,10 @@ export async function beginLocalStreamingSession(
   let sidecarSession: LocalStreamingSession;
   try {
     throwIfAborted();
-    sidecarSession = await startLocalStream(onPartial);
+    sidecarSession = await startLocalStream(
+      onPartial,
+      requestLanguage(modelId),
+    );
     if (signal?.aborted) {
       sidecarSession.cancel();
       throwIfAborted();

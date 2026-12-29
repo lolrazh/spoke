@@ -18,12 +18,18 @@ import {
 } from "electron";
 
 import {
+  buildLanguageSubmenu,
   buildMicrophoneSubmenu,
   buildCommonAppItems,
   buildFeedbackAndAboutItems,
   buildPasteTranscriptItem,
 } from "../utils/menuBuilders";
 import { bootTimeline } from "./bootTimeline";
+import {
+  getDictationLanguage,
+  getDictationLanguages,
+  setDictationLanguage,
+} from "./dictationLanguage";
 import { getTrayIconPath } from "./iconPaths";
 import {
   getMicDevices,
@@ -148,6 +154,22 @@ function buildFloatingBarMenuItems(): MenuItemConstructorOptions[] {
   }
 }
 
+// ── Language submenu ───────────────────────────────────────────────────
+
+function buildLanguageMenuItem(): MenuItemConstructorOptions {
+  return {
+    label: "Select Language",
+    submenu: buildLanguageSubmenu(
+      getDictationLanguages(),
+      getDictationLanguage(),
+      (code) => {
+        setDictationLanguage(code);
+        rebuildTrayMenu();
+      },
+    ),
+  };
+}
+
 // ── Menu builders ───────────────────────────────────────────────────────
 
 function buildTrayMenu(): MenuItemConstructorOptions[] {
@@ -244,6 +266,7 @@ function buildTrayMenu(): MenuItemConstructorOptions[] {
       label: "Select Microphone",
       submenu: micSubmenu,
     },
+    buildLanguageMenuItem(),
     { type: "separator" },
     ...buildFeedbackAndAboutItems(),
     { type: "separator" },
@@ -285,6 +308,7 @@ export function buildPillContextMenu(): MenuItemConstructorOptions[] {
       label: "Select Microphone",
       submenu: micSubmenu,
     },
+    buildLanguageMenuItem(),
     { type: "separator" },
     buildPasteTranscriptItem(
       () => state.lastTranscript,

@@ -107,9 +107,18 @@ const INSTALLED_FILES = ENTRY.manifest.files.map((f) => ({
 }));
 const TOTAL_BYTES = INSTALLED_FILES.reduce((s, f) => s + f.size, 0);
 
-// The 6-bit Parakeet build that the 8-bit default replaces.
+const PARAKEET_ID = "spokedotso/parakeet-tdt-0.6b-v2-mlx-8bit";
+const PARAKEET_FILES = getModelEntry(PARAKEET_ID)!.manifest.files.map((f) => ({
+  role: f.role,
+  path: f.path,
+  sha256: f.sha256,
+  size: f.size,
+}));
+const PARAKEET_BYTES = PARAKEET_FILES.reduce((s, f) => s + f.size, 0);
+
+// The 6-bit Parakeet build that the 8-bit one replaces.
 const LEGACY_PARAKEET_ID = "spokedotso/parakeet-tdt-0.6b-v2-mlx-6bit";
-const LEGACY_PARAKEET_FILES = INSTALLED_FILES.map((f) =>
+const LEGACY_PARAKEET_FILES = PARAKEET_FILES.map((f) =>
   f.role === "weights"
     ? {
         ...f,
@@ -590,18 +599,18 @@ describe("modelManager", () => {
 
     it("resolves Hugging Face relative redirect URLs", () => {
       const redirect = resolveDownloadRedirectUrl(
-        "/api/resolve-cache/models/spokedotso/cohere-transcribe-03-2026-mlx-4bit/config.json?etag=test",
-        "https://huggingface.co/spokedotso/cohere-transcribe-03-2026-mlx-4bit/resolve/revision/config.json",
+        "/api/resolve-cache/models/spokedotso/cohere-transcribe-2.0-nano-mlx-8bit/config.json?etag=test",
+        "https://huggingface.co/spokedotso/cohere-transcribe-2.0-nano-mlx-8bit/resolve/revision/config.json",
       );
       expect(redirect).toBe(
-        "https://huggingface.co/api/resolve-cache/models/spokedotso/cohere-transcribe-03-2026-mlx-4bit/config.json?etag=test",
+        "https://huggingface.co/api/resolve-cache/models/spokedotso/cohere-transcribe-2.0-nano-mlx-8bit/config.json?etag=test",
       );
     });
 
     it("keeps absolute redirect URLs unchanged", () => {
       const redirect = resolveDownloadRedirectUrl(
         "https://cdn-lfs.huggingface.co/model.safetensors",
-        "https://huggingface.co/spokedotso/cohere-transcribe-03-2026-mlx-4bit/resolve/revision/model.safetensors",
+        "https://huggingface.co/spokedotso/cohere-transcribe-2.0-nano-mlx-8bit/resolve/revision/model.safetensors",
       );
       expect(redirect).toBe("https://cdn-lfs.huggingface.co/model.safetensors");
     });
@@ -789,15 +798,19 @@ describe("modelManager", () => {
   describe("updateOutdatedModel", () => {
     /** An install made by a release that shipped the 6-bit Parakeet weights. */
     function mockLegacyParakeetInstall(): void {
-      mockStateWithWeights({
-        activeModelId: LEGACY_PARAKEET_ID,
-        models: {
-          [LEGACY_PARAKEET_ID]: readyEntry({
-            modelId: LEGACY_PARAKEET_ID,
-            files: LEGACY_PARAKEET_FILES,
-          }),
+      mockStateWithWeights(
+        {
+          activeModelId: LEGACY_PARAKEET_ID,
+          models: {
+            [LEGACY_PARAKEET_ID]: {
+              ...readyEntryFor(PARAKEET_ID),
+              modelId: LEGACY_PARAKEET_ID,
+              files: LEGACY_PARAKEET_FILES,
+            },
+          },
         },
-      });
+        [PARAKEET_ID],
+      );
     }
 
     /** Every file downloads, and its contents hash to the manifest value. */
@@ -836,7 +849,7 @@ describe("modelManager", () => {
         };
         return stream;
       });
-      const hashes = INSTALLED_FILES.map((f) => f.sha256);
+      const hashes = PARAKEET_FILES.map((f) => f.sha256);
       vi.mocked(crypto.createHash).mockImplementation(
         () => ({ update: vi.fn(), digest: () => hashes.shift() }) as any,
       );
@@ -853,10 +866,57 @@ describe("modelManager", () => {
 
       initModelManager(makeCallbacks());
 
-      expect(getActiveModelId()).toBe(DEFAULT_MODEL_ID);
+      expect(getActiveModelId()).toBe(PARAKEET_ID);
       expect(getModelInstallState()).toBe("ready");
-      expect(getOutdatedModelIds()).toEqual([DEFAULT_MODEL_ID]);
+      expect(getOutdatedModelIds()).toEqual([PARAKEET_ID]);
       expect(lastPersistedState().models[LEGACY_PARAKEET_ID]).toBeUndefined();
+    });
+
+    it("keeps an existing user on the model they had, not the new default", () => {
+      mockStateWithWeights(
+        {
+          activeModelId: PARAKEET_ID,
+          models: { [PARAKEET_ID]: readyEntryFor(PARAKEET_ID) },
+        },
+        [PARAKEET_ID],
+      );
+
+      initModelManager(makeCallbacks());
+
+      expect(DEFAULT_MODEL_ID).not.toBe(PARAKEET_ID);
+      expect(getActiveModelId()).toBe(PARAKEET_ID);
+      expect(getModelInstallState()).toBe("ready");
+      expect(getOutdatedModelIds()).toEqual([]);
+    });
+
+    it("moves an old Cohere install to 2.0 Nano as an outdated model", () => {
+      const legacyId = "spokedotso/cohere-transcribe-03-2026-mlx-4bit";
+      const nanoId = "spokedotso/cohere-transcribe-2.0-nano-mlx-8bit";
+      mockStateWithWeights(
+        {
+          activeModelId: legacyId,
+          models: {
+            [legacyId]: {
+              ...readyEntryFor(nanoId),
+              modelId: legacyId,
+              files: getModelEntry(nanoId)!.manifest.files.map((f) => ({
+                role: f.role,
+                path: f.path,
+                sha256: `old-${f.path}`,
+                size: f.size,
+              })),
+            },
+          },
+        },
+        [nanoId],
+      );
+
+      initModelManager(makeCallbacks());
+
+      expect(getActiveModelId()).toBe(nanoId);
+      expect(getModelInstallState()).toBe("ready");
+      expect(getOutdatedModelIds()).toEqual([nanoId]);
+      expect(lastPersistedState().models[legacyId]).toBeUndefined();
     });
 
     it("does not report an install that matches the manifest", () => {
@@ -889,15 +949,15 @@ describe("modelManager", () => {
       mockVerifiedDownloads();
       const exists = vi.mocked(fs.existsSync).getMockImplementation()!;
       vi.mocked(fs.existsSync).mockImplementation(
-        (p) => p === weightsDirFor(DEFAULT_MODEL_ID) || exists(p),
+        (p) => p === weightsDirFor(PARAKEET_ID) || exists(p),
       );
       vi.mocked(cbs.onStatusChange).mockClear();
       const statesSeen: string[] = [];
 
-      const update = updateOutdatedModel(DEFAULT_MODEL_ID, async (replace) => {
+      const update = updateOutdatedModel(PARAKEET_ID, async (replace) => {
         statesSeen.push(getModelInstallState());
         expect(fs.rmSync).not.toHaveBeenCalledWith(
-          weightsDirFor(DEFAULT_MODEL_ID),
+          weightsDirFor(PARAKEET_ID),
           expect.anything(),
         );
         replace();
@@ -908,20 +968,20 @@ describe("modelManager", () => {
       await expect(update).resolves.toBe(true);
 
       expect(statesSeen).toEqual(["ready", "ready"]);
-      expect(fs.rmSync).toHaveBeenCalledWith(weightsDirFor(DEFAULT_MODEL_ID), {
+      expect(fs.rmSync).toHaveBeenCalledWith(weightsDirFor(PARAKEET_ID), {
         recursive: true,
         force: true,
       });
-      expect(fs.renameSync).toHaveBeenCalledTimes(INSTALLED_FILES.length);
-      expect(lastPersistedState().models[DEFAULT_MODEL_ID]).toMatchObject({
+      expect(fs.renameSync).toHaveBeenCalledTimes(PARAKEET_FILES.length);
+      expect(lastPersistedState().models[PARAKEET_ID]).toMatchObject({
         state: "ready",
-        files: INSTALLED_FILES,
+        files: PARAKEET_FILES,
       });
       expect(getOutdatedModelIds()).toEqual([]);
       expect(isModelUpdateInFlight()).toBe(false);
-      expect(getModelStatus().totalBytes).toBe(TOTAL_BYTES);
+      expect(getModelStatus().totalBytes).toBe(PARAKEET_BYTES);
       expect(cbs.onStatusChange).toHaveBeenCalledWith(
-        expect.objectContaining({ state: "ready", totalBytes: TOTAL_BYTES }),
+        expect.objectContaining({ state: "ready", totalBytes: PARAKEET_BYTES }),
       );
       // Progress and transitions of a silent update never reach the renderer.
       expect(cbs.onDownloadProgress).not.toHaveBeenCalled();
@@ -938,15 +998,15 @@ describe("modelManager", () => {
       });
       const swap = vi.fn();
 
-      await expect(updateOutdatedModel(DEFAULT_MODEL_ID, swap)).resolves.toBe(
+      await expect(updateOutdatedModel(PARAKEET_ID, swap)).resolves.toBe(
         false,
       );
 
       expect(swap).not.toHaveBeenCalled();
       expect(getModelInstallState()).toBe("ready");
-      expect(getOutdatedModelIds()).toEqual([DEFAULT_MODEL_ID]);
+      expect(getOutdatedModelIds()).toEqual([PARAKEET_ID]);
       expect(fs.rmSync).not.toHaveBeenCalledWith(
-        weightsDirFor(DEFAULT_MODEL_ID),
+        weightsDirFor(PARAKEET_ID),
         expect.anything(),
       );
       expect(isModelUpdateInFlight()).toBe(false);
@@ -961,7 +1021,7 @@ describe("modelManager", () => {
       );
       const swap = vi.fn();
 
-      await expect(updateOutdatedModel(DEFAULT_MODEL_ID, swap)).resolves.toBe(
+      await expect(updateOutdatedModel(PARAKEET_ID, swap)).resolves.toBe(
         false,
       );
 
@@ -979,7 +1039,7 @@ describe("modelManager", () => {
       let releaseSwap!: () => void;
       const released = new Promise<void>((resolve) => (releaseSwap = resolve));
 
-      const update = updateOutdatedModel(DEFAULT_MODEL_ID, async (replace) => {
+      const update = updateOutdatedModel(PARAKEET_ID, async (replace) => {
         swapEntered();
         await released;
         replace();
@@ -1001,7 +1061,7 @@ describe("modelManager", () => {
       let releaseSwap!: () => void;
       const released = new Promise<void>((resolve) => (releaseSwap = resolve));
 
-      const update = updateOutdatedModel(DEFAULT_MODEL_ID, async (replace) => {
+      const update = updateOutdatedModel(PARAKEET_ID, async (replace) => {
         await released;
         replace();
       });

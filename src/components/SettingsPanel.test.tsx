@@ -194,14 +194,14 @@ describe("components/SettingsPanel", () => {
     });
 
     await waitFor(() => {
-      expect(container.textContent ?? "").toContain("Cohere Transcribe 03-2026");
+      expect(container.textContent ?? "").toContain("Cohere Transcribe 2.0 Nano");
     });
 
     const text = container.textContent ?? "";
     // Both local ASR models are listed (default first).
-    expect(text).toContain("Cohere Transcribe 03-2026");
+    expect(text).toContain("Cohere Transcribe 2.0 Nano");
     expect(text).toContain("Recommended");
-    expect(text).toContain("14 languages · 4-bit");
+    expect(text).toContain("14 languages · 8-bit");
     expect(text).toContain("Whisper Large-v3 Turbo");
     expect(text).toContain("99 languages · 4-bit");
     // Cloud provider / API-key UI is gone.

@@ -31,7 +31,6 @@ const optional = process.argv.includes("--optional");
 const requiredModules = [
   "mlx",
   "mlx_audio",
-  "mlx_speech",
   "mlx_whisper",
   "numpy",
   "parakeet_mlx",
