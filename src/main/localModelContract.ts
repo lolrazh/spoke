@@ -221,7 +221,7 @@ export type LocalModelEntry = {
 };
 
 /** The model pre-selected in onboarding and used for fresh installs. */
-export const DEFAULT_MODEL_ID = PARAKEET_ID;
+export const DEFAULT_MODEL_ID = COHERE_ID;
 
 function makeInfo(
   manifest: ModelManifest,
@@ -274,7 +274,7 @@ const LOCAL_MODELS: Record<string, LocalModelEntry> = {
       tagline: "English-only speech recognition built for speed.",
       languageCount: 1,
       quantization: "8-bit",
-      isDefault: true,
+      isDefault: false,
     }),
     requiredFilePaths: ["config.json", "model.safetensors", "mel_filters.npy"],
   },
@@ -284,7 +284,7 @@ const LOCAL_MODELS: Record<string, LocalModelEntry> = {
       tagline: "Multilingual speech recognition that leaves out filler words.",
       languageCount: 14,
       quantization: "8-bit",
-      isDefault: false,
+      isDefault: true,
     }),
     requiredFilePaths: [
       "config.json",
@@ -311,9 +311,9 @@ const LOCAL_MODELS: Record<string, LocalModelEntry> = {
 
 /** Ordered list of model ids (default first), for stable UI rendering. */
 export const LOCAL_MODEL_IDS: string[] = [
-  PARAKEET_ID,
-  NEMOTRON_ID,
   COHERE_ID,
+  NEMOTRON_ID,
+  PARAKEET_ID,
   WHISPER_ID,
 ];
 
