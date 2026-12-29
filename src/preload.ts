@@ -167,11 +167,12 @@ contextBridge.exposeInMainWorld("stt", {
     modelId: string,
     pcmBuffer: ArrayBuffer | Uint8Array,
     prompt?: string,
-  ) => ipcRenderer.invoke("stt:transcribe-local", modelId, pcmBuffer, prompt),
+    contextId?: string,
+  ) => ipcRenderer.invoke("stt:transcribe-local", modelId, pcmBuffer, prompt, contextId),
   cancelLocalTranscription: () =>
     ipcRenderer.invoke("stt:cancel-local-transcription"),
-  startLocalStream: (modelId: string): Promise<{ sessionId: string }> =>
-    ipcRenderer.invoke("stt:start-local-stream", modelId),
+  startLocalStream: (modelId: string, contextId?: string): Promise<{ sessionId: string }> =>
+    ipcRenderer.invoke("stt:start-local-stream", modelId, contextId),
   pushLocalStream: (sessionId: string, pcmBuffer: ArrayBuffer) =>
     ipcRenderer.invoke("stt:push-local-stream", sessionId, pcmBuffer),
   finishLocalStream: (sessionId: string) =>
@@ -362,4 +363,13 @@ ipcRenderer.on("collapse-request", () => {
   } catch {
     // ignore
   }
+});
+
+// Context messages never wait on capture or OCR.
+contextBridge.exposeInMainWorld("localContext", {
+  begin: (id: string) => ipcRenderer.send("context:begin", id),
+  end: (id: string) => ipcRenderer.send("context:end", id),
+  getSettings: () => ipcRenderer.invoke("context:settings"),
+  setSettings: (value: { screenContext?: boolean }) => ipcRenderer.invoke("context:set-settings", value),
+  requestScreenPermission: () => ipcRenderer.invoke("context:request-screen"),
 });

@@ -8,6 +8,7 @@ export type AppPreferences = {
   showInDock?: boolean;
   autoSpace?: boolean;
   vocabularyDictionary?: string[];
+  screenContextEnabled?: boolean;
 };
 
 export type PttTarget = "auto" | "onboarding" | "main";
