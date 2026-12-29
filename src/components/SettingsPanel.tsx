@@ -69,6 +69,25 @@ const Toggle: React.FC<{
   </SettingsCard>
 );
 
+// A titled group of rows. The Settings and Models tabs are built from these.
+const PanelSection: React.FC<{
+  title: string;
+  children: React.ReactNode;
+}> = ({ title, children }) => (
+  <m.section
+    variants={panelCascadeContainer}
+    className="space-y-4"
+    style={{ marginTop: "var(--panel-section-offset)" }}
+  >
+    <m.div variants={panelCascadeItem}>
+      <SectionSeparator title={title} />
+    </m.div>
+    <div className="border border-white/[0.08] rounded-lg overflow-hidden bg-background no-drag [&>*:last-child]:border-b-0">
+      {children}
+    </div>
+  </m.section>
+);
+
 const SelectField: React.FC<{
   value: string;
   onChange: (value: string) => void;
@@ -457,97 +476,88 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                   variants={panelCascadeContainer}
                   className="flex flex-col"
                 >
-                  {/* Section 1: Defaults */}
-                  <m.section
-                    variants={panelCascadeContainer}
-                    className="space-y-4"
-                    style={{ marginTop: "var(--panel-section-offset)" }}
-                  >
-                    <m.div variants={panelCascadeItem}>
-                      <SectionSeparator title="Defaults" />
-                    </m.div>
+                  <PanelSection title="Dictation">
+                    <SelectField
+                      label="Microphone"
+                      description="Select your preferred input device"
+                      value={selectedMicId}
+                      onChange={handleMicChange}
+                      options={micOptions}
+                      inGroup
+                    />
 
-                    <div className="border border-white/[0.08] rounded-lg overflow-hidden bg-background no-drag [&>*:last-child]:border-b-0">
-                      <SelectField
-                        label="Microphone"
-                        description="Select your preferred input device"
-                        value={selectedMicId}
-                        onChange={handleMicChange}
-                        options={micOptions}
-                        inGroup
-                      />
-
-                      <Toggle
-                        label="Show Floating Bar"
-                        description="Display the floating dictation bar"
-                        enabled={showFloatingBar}
-                        onChange={(enabled) => {
-                          setShowFloatingBar(enabled);
-                          if (onToggleFloatingBar) onToggleFloatingBar(enabled);
-                        }}
-                        icon={
-                          <SfIcon
-                            name="eye.fill"
-                            size={16}
-                            className="text-primary/70"
-                          />
+                    <Toggle
+                      label="Auto-Space"
+                      description="Add a space after each dictation"
+                      enabled={autoSpace}
+                      onChange={async (enabled) => {
+                        setAutoSpace(enabled);
+                        try {
+                          await window.electron?.setAutoSpaceEnabled?.(
+                            enabled,
+                          );
+                        } catch (error) {
+                          console.error(
+                            "[Settings] Failed to set auto-space:",
+                            error,
+                          );
                         }
-                        inGroup
-                      />
+                      }}
+                      icon={
+                        <SfIcon
+                          name="space"
+                          size={16}
+                          className="text-primary/70"
+                        />
+                      }
+                      inGroup
+                    />
+                  </PanelSection>
 
-                      <Toggle
-                        label="Show in Dock"
-                        description="Display app icon in the macOS Dock"
-                        enabled={showInDock}
-                        onChange={async (enabled) => {
-                          setShowInDock(enabled);
-                          try {
-                            await window.electron?.setDockVisible?.(enabled);
-                          } catch (error) {
-                            console.error(
-                              "[Settings] Failed to set dock visibility:",
-                              error,
-                            );
-                          }
-                        }}
-                        icon={
-                          <SfIcon
-                            name="dock.rectangle"
-                            size={16}
-                            className="text-primary/70"
-                          />
-                        }
-                        inGroup
-                      />
+                  <PanelSection title="Appearance">
+                    <Toggle
+                      label="Show Floating Bar"
+                      description="Display the floating dictation bar"
+                      enabled={showFloatingBar}
+                      onChange={(enabled) => {
+                        setShowFloatingBar(enabled);
+                        if (onToggleFloatingBar) onToggleFloatingBar(enabled);
+                      }}
+                      icon={
+                        <SfIcon
+                          name="eye.fill"
+                          size={16}
+                          className="text-primary/70"
+                        />
+                      }
+                      inGroup
+                    />
 
-                      <Toggle
-                        label="Auto-Space"
-                        description="Add a space after each dictation"
-                        enabled={autoSpace}
-                        onChange={async (enabled) => {
-                          setAutoSpace(enabled);
-                          try {
-                            await window.electron?.setAutoSpaceEnabled?.(
-                              enabled,
-                            );
-                          } catch (error) {
-                            console.error(
-                              "[Settings] Failed to set auto-space:",
-                              error,
-                            );
-                          }
-                        }}
-                        icon={
-                          <SfIcon
-                            name="space"
-                            size={16}
-                            className="text-primary/70"
-                          />
+                    <Toggle
+                      label="Show in Dock"
+                      description="Display app icon in the macOS Dock"
+                      enabled={showInDock}
+                      onChange={async (enabled) => {
+                        setShowInDock(enabled);
+                        try {
+                          await window.electron?.setDockVisible?.(enabled);
+                        } catch (error) {
+                          console.error(
+                            "[Settings] Failed to set dock visibility:",
+                            error,
+                          );
                         }
-                        inGroup
-                      />
-                    </div>
-                  </m.section>
+                      }}
+                      icon={
+                        <SfIcon
+                          name="dock.rectangle"
+                          size={16}
+                          className="text-primary/70"
+                        />
+                      }
+                      inGroup
+                    />
+                  </PanelSection>
                 </m.div>
               ) : activeTab === "models" ? (
                 <m.div
@@ -557,20 +567,11 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                   variants={panelCascadeContainer}
                   className="flex flex-col"
                 >
-                  <m.section
-                    variants={panelCascadeContainer}
-                    className="space-y-4"
-                    style={{ marginTop: "var(--panel-section-offset)" }}
-                  >
-                    <m.div variants={panelCascadeItem}>
-                      <SectionSeparator title="Transcription" />
-                    </m.div>
-                    <div className="border border-white/[0.08] rounded-lg overflow-hidden bg-background no-drag [&>*:last-child]:border-b-0">
-                      <Suspense fallback={null}>
-                        <ModelsList enabled={activeTab === "models"} />
-                      </Suspense>
-                    </div>
-                  </m.section>
+                  <PanelSection title="Transcription">
+                    <Suspense fallback={null}>
+                      <ModelsList enabled={activeTab === "models"} />
+                    </Suspense>
+                  </PanelSection>
                 </m.div>
               ) : activeTab === "dictionary" ? (
                 <Suspense fallback={null}>
