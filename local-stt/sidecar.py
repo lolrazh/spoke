@@ -322,37 +322,35 @@ def spectral_stats(audio: np.ndarray) -> dict[str, float]:
             "active_frame_ratio": 0.0,
         }
 
+    frames = np.lib.stride_tricks.sliding_window_view(audio, SPECTRAL_FRAME_LENGTH)[
+        ::SPECTRAL_HOP_LENGTH
+    ]
+    frame_count = len(frames)
+    frame_rms = np.sqrt(np.mean(np.square(frames, dtype=np.float64), axis=1))
+    frames = frames[frame_rms >= SPECTRAL_ACTIVE_RMS_THRESHOLD]
+
     window = np.hanning(SPECTRAL_FRAME_LENGTH).astype(np.float32)
-    entropy_values: list[float] = []
-    flatness_values: list[float] = []
-    frame_count = 0
+    centered = frames - frames.mean(axis=1, keepdims=True)
+    spectrum = np.abs(np.fft.rfft(centered * window, axis=1)) ** 2
+    spectrum = spectrum[:, 2:] + 1e-12
+    totals = np.sum(spectrum, axis=1)
+    audible = totals > 1e-12
+    spectrum, totals = spectrum[audible], totals[audible]
+    if len(spectrum) == 0:
+        return {
+            "spectral_entropy": 0.0,
+            "spectral_flatness": 0.0,
+            "active_frame_ratio": 0.0,
+        }
 
-    for start in range(0, len(audio) - SPECTRAL_FRAME_LENGTH + 1, SPECTRAL_HOP_LENGTH):
-        frame_count += 1
-        frame = audio[start : start + SPECTRAL_FRAME_LENGTH]
-        frame_rms = float(np.sqrt(np.mean(np.square(frame, dtype=np.float64))))
-        if frame_rms < SPECTRAL_ACTIVE_RMS_THRESHOLD:
-            continue
-
-        spectrum = np.abs(np.fft.rfft((frame - float(np.mean(frame))) * window)) ** 2
-        spectrum = spectrum[2:] + 1e-12
-        total = float(np.sum(spectrum))
-        if total <= 1e-12:
-            continue
-
-        probabilities = spectrum / total
-        entropy = float(
-            -np.sum(probabilities * np.log(probabilities)) / np.log(len(probabilities))
-        )
-        flatness = float(np.exp(np.mean(np.log(spectrum))) / np.mean(spectrum))
-        entropy_values.append(entropy)
-        flatness_values.append(flatness)
-
-    active_frames = len(entropy_values)
+    # Entropy of spectrum / total, written so the logarithm is taken only once.
+    logs = np.log(spectrum)
+    entropy = np.log(totals) - np.sum(spectrum * logs, axis=1) / totals
+    flatness = np.exp(np.mean(logs, axis=1)) / np.mean(spectrum, axis=1)
     return {
-        "spectral_entropy": float(np.mean(entropy_values)) if entropy_values else 0.0,
-        "spectral_flatness": float(np.mean(flatness_values)) if flatness_values else 0.0,
-        "active_frame_ratio": active_frames / frame_count if frame_count else 0.0,
+        "spectral_entropy": float(np.mean(entropy) / np.log(spectrum.shape[1])),
+        "spectral_flatness": float(np.mean(flatness)),
+        "active_frame_ratio": len(spectrum) / frame_count,
     }
 
 
