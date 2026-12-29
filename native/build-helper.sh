@@ -3,6 +3,27 @@
 # Exit immediately if a command exits with a non-zero status.
 set -e
 
+# A local build has an ad hoc signature that changes with every build, and
+# macOS then forgets the helper's Accessibility, Input Monitoring and Screen
+# Recording grants. When this Mac has a Developer ID identity, sign local
+# builds with it so the grants survive a rebuild. CI skips this: Forge signs
+# packaged builds. Set SPOKE_HELPER_SIGN_IDENTITY to choose an identity, or to
+# "-" to keep the ad hoc signature.
+sign_local_build() {
+  [ -n "$CI" ] && return 0
+  local identity="$SPOKE_HELPER_SIGN_IDENTITY"
+  if [ -z "$identity" ]; then
+    identity=$(security find-identity -v -p codesigning 2>/dev/null |
+      sed -n 's/.*"\(Developer ID Application: [^"]*\)".*/\1/p' | head -1)
+  fi
+  if [ -z "$identity" ] || [ "$identity" = "-" ]; then return 0; fi
+  if codesign --force --sign "$identity" "$1" 2>/dev/null; then
+    echo "Signed $(basename "$1") for local use."
+  else
+    echo "Warning: could not sign $(basename "$1"); macOS may ask for its permissions again." >&2
+  fi
+}
+
 # Define source and destination directories
 SOURCE_DIR="native"
 DEST_DIR="native/bin"
@@ -27,8 +48,9 @@ echo "Compiling $EXECUTABLE_NAME (Objective-C with AX support)..."
 clang -x objective-c -fobjc-arc -mmacosx-version-min=14.0 \
       -framework Foundation -framework AppKit \
       -framework ApplicationServices -framework IOKit -framework CoreGraphics \
+      -framework Vision -framework NaturalLanguage -framework ScreenCaptureKit \
       -o "$APP_BUNDLE_PATH/Contents/MacOS/$EXECUTABLE_NAME" \
-      "$SOURCE_DIR/spoke-helper.c"
+      "$SOURCE_DIR/spoke-helper.c" "$SOURCE_DIR/screen-context.m"
 
 # Ensure the binary is executable
 chmod +x "$APP_BUNDLE_PATH/Contents/MacOS/$EXECUTABLE_NAME"
@@ -44,7 +66,8 @@ echo "Updating CFBundleExecutable in Info.plist..."
 /usr/libexec/PlistBuddy -c "Set :CFBundleName $EXECUTABLE_NAME" "$APP_BUNDLE_PATH/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.spoke.app.helper" "$APP_BUNDLE_PATH/Contents/Info.plist"
 
-echo "$APP_BUNDLE_NAME built (unsigned). Will be signed by Forge."
+sign_local_build "$APP_BUNDLE_PATH"
+echo "$APP_BUNDLE_NAME built. Packaged builds are signed by Forge."
 echo "Native helper built successfully at $APP_BUNDLE_PATH"
 
 # --- Compile notch reporter ---
@@ -88,6 +111,7 @@ if [ -f "$AUDIO_SOURCE_FILE" ]; then
       "$AUDIO_SOURCE_FILE"
     cp "$AUDIO_INFO_PLIST" "$AUDIO_APP_PATH/Contents/Info.plist"
     chmod +x "$AUDIO_EXECUTABLE_PATH"
+    sign_local_build "$AUDIO_APP_PATH"
     echo "$AUDIO_APP_NAME built successfully at $AUDIO_APP_PATH (will be signed by Forge)"
   fi
 fi

@@ -15,6 +15,7 @@ import { getSidecarBinaryPath, getSidecarArgs } from "./sidecarPaths";
 import { getActiveModelId } from "./modelManager";
 import { getModelFamily } from "./localModelContract";
 import { bootTimeline } from "./bootTimeline";
+import type { ParakeetBoost } from "./parakeetBoost";
 
 // 16 kHz, mono, signed PCM16. Keep this below Parakeet's problematic
 // full-attention region; renderer chunking normally sends 25-second requests.
@@ -338,6 +339,7 @@ export function transcribeLocal(
   pcmBuffer: Buffer,
   prompt?: string,
   language?: string,
+  boost?: ParakeetBoost,
 ): Promise<LocalTranscribeResult> {
   if (pcmBuffer.length > LOCAL_STT_MAX_REQUEST_BYTES) {
     return Promise.reject(
@@ -350,7 +352,12 @@ export function transcribeLocal(
   // cannot be consumed by the wrong in-flight caller.
   const requestGeneration = sidecarGeneration;
   const requestProcess = sidecarProcess;
-  const request = { pcmBuffer, prompt, language };
+  const request = {
+    pcmBuffer,
+    prompt,
+    language,
+    boost: boost ? { ...boost, terms: [...boost.terms] } : undefined,
+  };
   const run = () => {
     const bufferedPcm = request.pcmBuffer;
     // The active request and the child stdin own the bytes now. Do not keep
@@ -362,6 +369,7 @@ export function transcribeLocal(
       requestGeneration,
       request.prompt,
       request.language,
+      request.boost,
     );
   };
   const queued = sidecarTranscribeQueue.then(run, run);
@@ -378,6 +386,7 @@ function transcribeLocalOnce(
   expectedGeneration: number,
   prompt?: string,
   language?: string,
+  boost?: ParakeetBoost,
 ): Promise<LocalTranscribeResult> {
   return new Promise((resolve, reject) => {
     if (
@@ -456,14 +465,15 @@ function transcribeLocalOnce(
     proc.once("exit", onExit);
 
     // Each request is two length-prefixed frames written to stdin: a small
-    // JSON metadata frame (an optional vocabulary/decoding hint "prompt" and an
-    // optional "language"), followed by the raw PCM frame. An empty metadata
-    // frame ("{}") means no options were provided: no hint, and English.
+    // JSON metadata frame, then the raw PCM frame. The metadata can hold the
+    // Whisper "prompt", structured decoder terms for Parakeet, and a language.
+    // An empty frame ("{}") means no hints, and English.
     try {
       const requestJson = Buffer.from(
         JSON.stringify({
           ...(prompt ? { prompt } : {}),
           ...(language ? { language } : {}),
+          ...(boost ? { boost_terms: boost.terms, boost_strength: boost.strength } : {}),
         }),
         "utf8",
       );

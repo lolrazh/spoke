@@ -20,6 +20,7 @@ export type SettingsSnapshot = {
   showFloatingBar: boolean;
   showInDock: boolean;
   autoSpace: boolean;
+  screenContext: boolean;
 };
 
 export type MicSnapshot = {
@@ -40,7 +41,7 @@ export function getMicSnapshot(): MicSnapshot | null {
 }
 
 export async function loadSettingsSnapshot(): Promise<SettingsSnapshot> {
-  const [appVersion, showFloatingBar, showInDock, autoSpace] =
+  const [appVersion, showFloatingBar, showInDock, autoSpace, context] =
     await Promise.all([
       window.app?.getVersion?.().then(
         (value) => (typeof value === "string" ? value : ""),
@@ -77,8 +78,25 @@ export async function loadSettingsSnapshot(): Promise<SettingsSnapshot> {
           return true;
         }
       })(),
+      (async () => {
+        // This reads the screen, so an unknown state shows as off.
+        try {
+          const result = await window.localContext?.getSettings?.();
+          return {
+            screenContext: result?.screenContext === true,
+          };
+        } catch {
+          return { screenContext: false };
+        }
+      })(),
     ]);
-  settingsSnapshot = { appVersion, showFloatingBar, showInDock, autoSpace };
+  settingsSnapshot = {
+    appVersion,
+    showFloatingBar,
+    showInDock,
+    autoSpace,
+    ...context,
+  };
   return settingsSnapshot;
 }
 

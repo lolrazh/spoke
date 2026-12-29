@@ -161,14 +161,22 @@ declare global {
     onActiveDisplay?: (
       cb: (payload: ActiveDisplayPayload) => void,
     ) => () => void;
+    localContext?: {
+      begin: (id: string) => void;
+      end: (id: string) => void;
+      getSettings: () => Promise<{ screenContext: boolean }>;
+      setSettings: (value: { screenContext?: boolean }) => Promise<{ screenContext: boolean }>;
+      requestScreenPermission: () => Promise<boolean>;
+    };
     stt: {
       transcribeLocal: (
         modelId: string,
         pcmBuffer: ArrayBuffer | Uint8Array,
         prompt?: string,
+        contextId?: string,
       ) => Promise<LocalTranscribeResult>;
       cancelLocalTranscription: () => Promise<void>;
-      startLocalStream: (modelId: string) => Promise<{ sessionId: string }>;
+      startLocalStream: (modelId: string, contextId?: string) => Promise<{ sessionId: string }>;
       pushLocalStream: (
         sessionId: string,
         pcmBuffer: ArrayBuffer,

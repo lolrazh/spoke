@@ -10,6 +10,7 @@ export type AppPreferences = {
   vocabularyDictionary?: string[];
   /** Spoken language code, or "auto". Missing means English. */
   dictationLanguage?: string;
+  screenContextEnabled?: boolean;
 };
 
 export type PttTarget = "auto" | "onboarding" | "main";
