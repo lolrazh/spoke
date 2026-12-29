@@ -181,7 +181,8 @@ describe("components/SettingsPanel", () => {
     });
 
     const settingsText = container.textContent ?? "";
-    expect(settingsText).toContain("Defaults");
+    expect(settingsText).toContain("Dictation");
+    expect(settingsText).toContain("Appearance");
     expect(settingsText).not.toContain("API Keys");
 
     const modelsTab = Array.from(container.querySelectorAll("button")).find(
