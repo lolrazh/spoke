@@ -28,7 +28,7 @@ supported by this app.
 1. Download the DMG, then move Spoke to Applications and open it.
 2. Follow setup to grant Microphone, Accessibility, and Input Monitoring access.
    Restart Spoke when setup asks you to do so.
-3. Download a speech model. Parakeet is the default for English.
+3. Download a speech model. Cohere Transcribe 2.0 Nano is the default.
 4. Put your cursor in a text field. Hold **Right Option**, speak, then release the
    key to insert your text.
 
@@ -53,12 +53,12 @@ names can have different features, prices, and privacy rules.
 
 | Model | Language support in Spoke's registry | Use |
 | --- | --- | --- |
-| Parakeet TDT 0.6B v2 | English | Default model for English dictation |
+| Cohere Transcribe 2.0 Nano | 14 languages | Default model, leaves out filler words |
 | Nemotron 3.5 ASR Streaming 0.6B | 40 languages | Live transcripts |
-| Cohere Transcribe 2.0 Nano | 14 languages | Multilingual dictation |
+| Parakeet TDT 0.6B v2 | English | English dictation |
 | Whisper Large-v3 Turbo | 99 languages | Broad language coverage, including English, Spanish, and Japanese |
 
-Language support depends on the selected model. The default Parakeet model is
+Language support depends on the selected model. Parakeet is
 English-only. Support for several languages does not guarantee accurate mixed
 language speech within one sentence. Try your own names, accent, and microphone.
 
