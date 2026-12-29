@@ -19,6 +19,9 @@ static void requireAX(void);
 static void cmdV(void);
 static void cmdC(void);
 static void cmdVToPid(pid_t pid);
+extern int SpokeContextDaemon(void);
+extern int SpokeContextBenchmark(BOOL debug);
+extern int SpokeContextAnalyzeText(void);
 
 // AX focus is optional metadata. Some apps (and focus transitions) do not
 // expose a focused AX application even though they can receive Command-V.
@@ -799,6 +802,14 @@ int main(int argc, char *argv[]) {
     signal(SIGTERM, handle_signal);   // respond to normal shutdown
     signal(SIGINT,  handle_signal);
     watch_parent();                   // respond to crashes / force-quit
+    if (argc > 1 && strcmp(argv[1], "--mode=context-daemon") == 0) return SpokeContextDaemon();
+    if (argc > 1 && strcmp(argv[1], "--context-benchmark") == 0) return SpokeContextBenchmark(NO);
+    if (argc > 1 && strcmp(argv[1], "--context-debug-fixture") == 0) return SpokeContextBenchmark(YES);
+    if (argc > 1 && strcmp(argv[1], "--context-analyze-text") == 0) return SpokeContextAnalyzeText();
+    if (argc > 1 && strcmp(argv[1], "--ask-screen") == 0) {
+        puts(CGRequestScreenCaptureAccess() ? "screen-granted" : "screen-denied");
+        return 0;
+    }
     // Enable key debug tracing with env var
     const char *dbg = getenv("SF_NATIVE_DEBUG_KEYS");
     if (dbg && (strcmp(dbg, "1") == 0 || strcasecmp(dbg, "true") == 0 || strcasecmp(dbg, "yes") == 0)) {

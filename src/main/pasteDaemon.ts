@@ -243,7 +243,7 @@ export async function insertViaPasteDaemon(
 ): Promise<{
   restoreClipboard: () => Promise<void>;
   clipboardRead: Promise<boolean>;
-  waitForClipboardRead: () => Promise<boolean>;
+  clipboardWasRead: () => boolean;
   clipboardMs: number | null;
   dispatchMs: number | null;
 }> {
@@ -259,24 +259,20 @@ export async function insertViaPasteDaemon(
     const value = output.match(new RegExp(`^${name}-ms:([0-9.]+)$`, "mu"));
     return value && Number.isFinite(Number(value[1])) ? Number(value[1]) : null;
   };
-  let observed: boolean | null = null;
-  const observe = () =>
-    observeClipboardRead(output, owner).then((read) => {
-      observed = read;
-      return read;
-    });
-  let readAttempt = observe();
+  const token = output.match(/^clipboard-token:(\d+)$/mu)?.[1];
+  let observed = false;
+  const clipboardRead = observeClipboardRead(output, owner).then((read) => {
+    observed = read;
+    return read;
+  });
   return {
     restoreClipboard: clipboardRestorer(output, owner),
-    clipboardRead: readAttempt,
-    waitForClipboardRead: () => {
-      // Share an in-flight read. Only rearm after an unconfirmed timeout;
-      // consuming the same token twice would discard a confirmed read.
-      if (observed === false) {
-        observed = null;
-        readAttempt = observe();
-      }
-      return readAttempt;
+    clipboardRead,
+    // Answers at once, so a paste nobody read cannot hold up the next one.
+    // A read that arrives after the wait ran out is still counted here.
+    clipboardWasRead: () => {
+      if (!observed && token && owner?.reads.delete(token)) observed = true;
+      return observed;
     },
     clipboardMs: phase("clipboard"),
     dispatchMs: phase("dispatch"),
