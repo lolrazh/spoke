@@ -136,6 +136,7 @@ PARAKEET_FUSED_QKV_MODE = os.environ.get(
 PARAKEET_FAST_DECODE_MODE = os.environ.get(
     "SPOKE_STT_PARAKEET_FAST_DECODE", "1"
 ).strip().lower()
+COHERE_FAST_MODE = os.environ.get("SPOKE_STT_COHERE_FAST", "1").strip().lower()
 WARMUP_SAMPLE_LEN = 8
 
 
@@ -1004,6 +1005,7 @@ class CohereEngine(Engine):
         self.model_path = str(weights_dir)
         self.set_language(language)
         self.model = None
+        self.fast = None
         self.load_ms: int | None = None
         self.load_peak_memory_bytes = 0
 
@@ -1024,6 +1026,10 @@ class CohereEngine(Engine):
             raise RuntimeError(
                 f"Cohere sample rate {self.model.sample_rate} != expected {SAMPLE_RATE}"
             )
+        if is_enabled(COHERE_FAST_MODE):
+            from cohere_fast import FastCohere
+
+            self.fast = FastCohere(self.model)
 
         self.load_ms = round((time.perf_counter() - start) * 1000)
         self.load_peak_memory_bytes = memory_snapshot()["peak_memory_bytes"]
@@ -1047,13 +1053,13 @@ class CohereEngine(Engine):
         except Exception as exc:
             log(f"sidecar: warmup failed; continuing cold: {exc}")
 
-    def _run(self, audio: np.ndarray):
+    def _run(self, audio: np.ndarray) -> str:
         # "clean" leaves out hesitations and most repeated words.
-        return self.model.generate(
-            mx.array(np.asarray(audio, dtype=np.float32)),
-            language=self.language,
-            transcript_mode="clean",
-        )
+        options = {"language": self.language, "transcript_mode": "clean"}
+        if self.fast is not None:
+            return self.fast.transcribe(audio, **options)
+        samples = mx.array(np.asarray(audio, dtype=np.float32))
+        return self.model.generate(samples, **options).text or ""
 
     def transcribe(self, audio: np.ndarray, prompt: str | None = None) -> None:
         # The decoder has an undocumented context slot, but filling it with a
@@ -1089,12 +1095,11 @@ class CohereEngine(Engine):
         if self.model is None:
             raise RuntimeError("Cohere Nano model has not been loaded.")
 
-        result = self._run(audio)
+        transcript = self._run(audio).strip()
         inference_ms = round((time.perf_counter() - start) * 1000)
         memory = memory_snapshot()
         clear_cache_if_enabled()
 
-        transcript = str(getattr(result, "text", "") or "").strip()
         metrics = self._metrics(
             stats=stats,
             inference_ms=inference_ms,
