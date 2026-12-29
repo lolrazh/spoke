@@ -40,6 +40,7 @@ export function normalizeTranscript(
   dictionary: readonly string[],
   trace?: CorrectionTrace[],
   decoderOwned?: readonly string[],
+  language = "en",
 ): string {
   let normalized = text;
   try {
@@ -49,8 +50,13 @@ export function normalizeTranscript(
     }
     if (family === "parakeet")
       normalized = normalizeParakeetTranscript(normalized);
-    if (family === "cohere")
+    if (family === "cohere") {
       normalized = normalizeSpokenPullRequests(normalized);
+      // Nano writes some numbers as digits and spells out others. The rules are
+      // English only: French "six cents" is 600, not 6 cents.
+      if (language === "en")
+        normalized = normalizeNumberUnits(normalizeSpokenNumbers(normalized));
+    }
     normalized = formatPullRequestReferences(joinSpelledAcronyms(normalized));
   } catch (error) {
     console.warn(

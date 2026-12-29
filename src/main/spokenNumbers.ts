@@ -91,6 +91,14 @@ const WRITTEN_UNITS = new RegExp(
 );
 const COUNT_UNITS =
   /^[ ]+(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?|files?|people|requests?|items?|times?|dollars?|euros?|pounds?|cents?|percent|per cent|degrees?)\b/iu;
+// "one day" and "one time" are ordinary words, "one percent" is an amount.
+const AMOUNT_UNITS =
+  /^[ ]+(?:dollars?|euros?|pounds?|cents?|percent|per cent|degrees?)\b/iu;
+const MERIDIEM = /^[ ]+([ap])\.?[ ]*m\.?\b/iu;
+const RANGE_END = new RegExp(`^[ ]+(?:or|to)[ ]+(${PHRASE})\\b`, "iu");
+// What can follow "p.m." when its last dot does not also end the sentence.
+const SENTENCE_GOES_ON =
+  /^(?:[,;:?!)]|[ \t]+(?:\p{Ll}|(?:IST|UTC|GMT|BST|CES?T|[ECMP][SD]?T|(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day)\b))/u;
 const ORDINALS: Record<string, number> = {
   first: 1,
   second: 2,
@@ -247,6 +255,21 @@ function clock(phrase: string): string | null {
     : `${hour}:${String(minute).padStart(2, "0")}`;
 }
 
+/** Whether text after a small number makes it a quantity, not a plain word. */
+function countsSomething(value: number, after: string): boolean {
+  if (UNIT_PATTERN.test(after)) return true;
+  if ((value === 1 ? AMOUNT_UNITS : COUNT_UNITS).test(after)) return true;
+  // Write both ends of a range alike: "5 to 10 minutes", not "five to 10".
+  const range = after.match(RANGE_END);
+  if (!range) return false;
+  const end = parseSpokenCardinal(range[1]);
+  const rest = after.slice(range[0].length);
+  return (
+    end !== null &&
+    (end >= 20 || MERIDIEM.test(rest) || countsSomething(end, rest))
+  );
+}
+
 function normalizeUnquotedNumbers(text: string): string {
   text = text.replace(
     IDENTIFIERS,
@@ -256,6 +279,8 @@ function normalizeUnquotedNumbers(text: string): string {
         offset + match.length + 20,
       );
       if (/^[:.-]|^[ ]+(?:point|[ap]\.?[ ]*m\.?)\b/iu.test(after)) return match;
+      // "The PR one of us opened" is not PR 1.
+      if (/^one$/iu.test(phrase) && /^[ ]+of\b/iu.test(after)) return match;
       const value = identifier(phrase);
       return value === null ? match : `${label} ${value}`;
     },
@@ -311,7 +336,8 @@ function normalizeUnquotedNumbers(text: string): string {
       const after = source.slice(end, end + 80);
       const negative = /^(minus|negative) /iu.test(match);
       const phrase = match.replace(/^(minus|negative) /iu, "");
-      const meridiem = after.match(/^[ ]+([ap])\.?[ ]*m\.?\b/iu);
+      const meridiem = after.match(MERIDIEM);
+      if (/^one$/iu.test(phrase) && /^[ ]+of\b/iu.test(after)) return match;
       if (!meridiem && /\bPR[ ]+(?:number[ ]+)?#?[ ]*$/iu.test(before)) {
         return negative ? match : (identifier(phrase) ?? match);
       }
@@ -340,8 +366,7 @@ function normalizeUnquotedNumbers(text: string): string {
       if (
         tokens.length === 1 &&
         Number(value) < 20 &&
-        !COUNT_UNITS.test(after) &&
-        !UNIT_PATTERN.test(after) &&
+        !countsSomething(Number(value), after) &&
         !/\b(?:number|version|v|code)[ ]+$/iu.test(before)
       )
         return match;
@@ -400,15 +425,28 @@ function normalizeUnquotedNumberUnits(text: string): string {
     )
     .replace(/\b(\d+)[ ]+cents?\b/giu, "$1¢")
     .replace(
-      /\b(\d{1,2})(?:(?::|[ \t]+)(\d{2}))?[ \t]*([ap])\.?[ \t]*m\.?\b/giu,
-      (match, hour: string, minutes: string | undefined, meridiem: string) => {
+      /\b(\d{1,2})(?:(?::|[ \t]+)(\d{2}))?[ \t]*([ap])(\.?)[ \t]*m\b(\.?)/giu,
+      (
+        match,
+        hour: string,
+        minutes: string | undefined,
+        meridiem: string,
+        dotted: string,
+        stop: string,
+        offset: number,
+        source: string,
+      ) => {
         if (
           Number(hour) < 1 ||
           Number(hour) > 12 ||
           (minutes && Number(minutes) > 59)
         )
           return match;
-        return `${Number(hour)}${minutes ? `:${minutes}` : ""} ${meridiem.toUpperCase()}M`;
+        const ending =
+          dotted && SENTENCE_GOES_ON.test(source.slice(offset + match.length))
+            ? ""
+            : stop;
+        return `${Number(hour)}${minutes ? `:${minutes}` : ""} ${meridiem.toUpperCase()}M${ending}`;
       },
     );
 }
