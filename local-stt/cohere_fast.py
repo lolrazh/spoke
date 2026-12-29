@@ -1,14 +1,20 @@
-"""Faster transcription loop for Cohere Transcribe 2.0, same output as mlx-audio.
+"""Loader and faster transcription loop for Cohere Transcribe 2.0.
 
 mlx-audio waits for the GPU after every encoder layer and every token, and
 rebuilds the decoder graph from Python each time. This runs the same weights
 with a compiled decoder step, and prepares the next token while the current one
-is still being computed.
+is still being computed. The text is the same.
 """
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import mlx.core as mx
+import mlx.nn as nn
+from mlx_audio.stt import load
+from mlx_audio.stt.models.cohere_asr_v2 import cohere_asr_v2
 from mlx_audio.stt.models.cohere_asr_v2.alignment import (
     _is_chinese_or_japanese_script,
 )
@@ -24,6 +30,36 @@ MAX_TOKENS = 1024
 CACHE_SIZE = 256
 # Encoder layers sent to the GPU at a time. More layers use more memory.
 ENCODER_EVAL_INTERVAL = 4
+
+
+class LinearConvolution(cohere_asr_v2.Convolution):
+    """The encoder convolution with its width-1 convolutions as Linear layers.
+
+    The maths is the same, but MLX can only quantize the Linear form.
+    """
+
+    def __init__(self, config) -> None:
+        super().__init__(config)
+        size, bias = config.hidden_size, config.convolution_bias
+        self.pointwise_conv1 = nn.Linear(size, 2 * size, bias=bias)
+        self.pointwise_conv2 = nn.Linear(size, size, bias=bias)
+
+
+def load_model(weights_dir: str | Path):
+    """Load Spoke's 6-bit checkpoint, or the 8-bit one it replaces.
+
+    An existing install keeps its 8-bit files until the new ones have arrived.
+    """
+    config = json.loads((Path(weights_dir) / "config.json").read_text())
+    if config.get("pointwise_layers") != "linear":
+        return load(str(weights_dir), lazy=False)
+
+    original = cohere_asr_v2.Convolution
+    cohere_asr_v2.Convolution = LinearConvolution
+    try:
+        return load(str(weights_dir), lazy=False, strict=True)
+    finally:
+        cohere_asr_v2.Convolution = original
 
 
 def next_chunk_end(waveform: mx.array, position: int) -> int:

@@ -52,8 +52,8 @@ WHISPER_REQUIRED_MODEL_FILES = (
 )
 
 # Cohere 2.0 Nano model identity / files.
-COHERE_MODEL_ID = "spokedotso/cohere-transcribe-2.0-nano-mlx-8bit"
-COHERE_MODEL_DISPLAY_NAME = "Cohere Transcribe 2.0 Nano 8-bit"
+COHERE_MODEL_ID = "spokedotso/cohere-transcribe-2.0-nano-mlx-6bit"
+COHERE_MODEL_DISPLAY_NAME = "Cohere Transcribe 2.0 Nano"
 # Keep in sync with the `requiredFilePaths` for Cohere Nano in
 # src/main/localModelContract.ts (the install-completeness gate).
 COHERE_REQUIRED_MODEL_FILES = (
@@ -1000,7 +1000,6 @@ def should_skip_decoded_segment(result) -> bool:
 class CohereEngine(Engine):
     def __init__(self, weights_dir: Path, language: str | None) -> None:
         self.weights_dir = weights_dir
-        self.model_path = str(weights_dir)
         self.set_language(language)
         self.model = None
         self.fast = None
@@ -1017,16 +1016,14 @@ class CohereEngine(Engine):
         reset_peak_memory()
         start = time.perf_counter()
 
-        from mlx_audio.stt import load
+        from cohere_fast import FastCohere, load_model
 
-        self.model = load(self.model_path, lazy=False)
+        self.model = load_model(self.weights_dir)
         if self.model.sample_rate != SAMPLE_RATE:
             raise RuntimeError(
                 f"Cohere sample rate {self.model.sample_rate} != expected {SAMPLE_RATE}"
             )
         if is_enabled(COHERE_FAST_MODE):
-            from cohere_fast import FastCohere
-
             self.fast = FastCohere(self.model)
 
         self.load_ms = round((time.perf_counter() - start) * 1000)

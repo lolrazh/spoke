@@ -1,10 +1,17 @@
+import json
+import tempfile
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 try:
     import mlx.core as mx
     import numpy as np
+    from mlx_audio.stt.models.cohere_asr_v2 import cohere_asr_v2
     from mlx_audio.stt.models.cohere_asr_v2.cohere_asr_v2 import Model
 
+    import cohere_fast
     from cohere_fast import CHUNK_SAMPLES, FastCohere, next_chunk_end
 except ImportError:
     mx = None
@@ -18,7 +25,7 @@ class FakeTokenizer:
         return " ".join(map(str, tokens))
 
 
-def tiny_model(eos_token_id=3):
+def tiny_model(eos_token_id=3, max_positions=400):
     """Random weights in the real architecture. No download needed."""
     shared = {
         "num_attention_heads": 2,
@@ -55,7 +62,7 @@ def tiny_model(eos_token_id=3):
                 "num_key_value_heads": 1,
                 "intermediate_size": 48,
                 "mlp_bias": False,
-                "max_position_embeddings": 400,
+                "max_position_embeddings": max_positions,
             },
         }
     )
@@ -100,7 +107,7 @@ class FastCohereTests(unittest.TestCase):
         waveform = mx.array(audio)
         self.assertEqual(next_chunk_end(waveform, 0), 31 * 16_000)
         self.assertEqual(next_chunk_end(waveform, 60 * 16_000), len(audio))
-        model = tiny_model(eos_token_id=-1)
+        model = tiny_model(eos_token_id=-1, max_positions=30)
         self.assertEqual(len(self.assert_same(model, audio, "ja").segments), 3)
 
     def test_audio_shorter_than_a_frame_is_empty(self):
@@ -112,6 +119,45 @@ class FastCohereTests(unittest.TestCase):
                 ),
                 "",
             )
+
+    def test_linear_convolution_matches_the_original(self):
+        config = SimpleNamespace(
+            hidden_size=32, conv_kernel_size=9, convolution_bias=True
+        )
+        original = cohere_asr_v2.Convolution(config)
+        linear = cohere_fast.LinearConvolution(config)
+        linear.depthwise_conv = original.depthwise_conv
+        linear.norm = original.norm
+        for name in ("pointwise_conv1", "pointwise_conv2"):
+            source, target = getattr(original, name), getattr(linear, name)
+            target.weight, target.bias = source.weight[:, 0, :], source.bias
+        original.eval()
+        linear.eval()
+        x, valid = mx.random.normal((1, 20, 32)), mx.ones((1, 20), dtype=mx.bool_)
+        self.assertTrue(
+            mx.allclose(original(x, valid), linear(x, valid), atol=1e-5).item()
+        )
+
+    def test_loads_both_checkpoint_layouts(self):
+        original = cohere_asr_v2.Convolution
+        for config, expected in (
+            ({}, original),
+            ({"pointwise_layers": "linear"}, cohere_fast.LinearConvolution),
+        ):
+            seen = []
+            with (
+                self.subTest(config=config),
+                tempfile.TemporaryDirectory() as folder,
+                mock.patch.object(
+                    cohere_fast,
+                    "load",
+                    lambda *_args, **_options: seen.append(cohere_asr_v2.Convolution),
+                ),
+            ):
+                (Path(folder) / "config.json").write_text(json.dumps(config))
+                cohere_fast.load_model(folder)
+                self.assertEqual(seen, [expected])
+                self.assertIs(cohere_asr_v2.Convolution, original)
 
 
 if __name__ == "__main__":
