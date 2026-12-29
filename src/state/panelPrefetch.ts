@@ -4,11 +4,15 @@ import {
   type MicrophoneDevice,
 } from "../utils/microphoneDevices";
 import {
+  DictionaryViewChunk,
+  ModelsListChunk,
   SettingsPanelChunk,
   SfIconChunk,
   TranscriptionHistoryViewChunk,
 } from "../components/panelChunks";
+import { loadModelsSnapshot } from "../hooks/useModels";
 import { initTranscriptionHistory } from "./transcriptionHistory";
+import { loadVocabularySnapshot } from "./vocabulary";
 
 /**
  * Everything the settings panel needs for a correct first frame. Loaded once
@@ -95,18 +99,32 @@ export async function loadMicSnapshot(): Promise<MicSnapshot> {
 }
 
 /**
- * Pull the panel's code and data into memory so a later double-click renders
- * synchronously, without a chunk read, a Suspense frame, or a bridge wait.
+ * The pill shows no text until the panel opens, so without this the first open
+ * stops mid-animation while Chromium finds and loads the font.
+ */
+async function loadPanelFont(): Promise<void> {
+  await document.fonts?.load('12px "Lexend Deca"').catch(() => undefined);
+}
+
+/**
+ * Pull the code and data of the panel and all its sections into memory, so
+ * opening it or switching section renders synchronously, without a chunk read,
+ * a Suspense frame, or a bridge wait. A new section must be added here.
  */
 export function prefetchPanel(): Promise<void> {
   if (prefetchPromise) return prefetchPromise;
   prefetchPromise = Promise.all([
     SettingsPanelChunk.preload(),
+    DictionaryViewChunk.preload(),
+    ModelsListChunk.preload(),
     TranscriptionHistoryViewChunk.preload(),
     SfIconChunk.preload(),
+    loadPanelFont(),
     loadSettingsSnapshot(),
     loadMicSnapshot(),
     initTranscriptionHistory(),
+    loadVocabularySnapshot(),
+    loadModelsSnapshot(),
   ]).then(
     () => undefined,
     (error) => {

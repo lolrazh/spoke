@@ -40,12 +40,6 @@ import {
 
 const DEFAULT_MIC_DEVICE = DEFAULT_MICROPHONE;
 
-const TabLoadingFallback: React.FC = () => (
-  <div className="flex justify-center py-8 text-[13px] text-primary/50">
-    Loading…
-  </div>
-);
-
 // --- Clean Spoke Components --- //
 const Toggle: React.FC<{
   // `null` means "not loaded yet" — render a placeholder instead of guessing
@@ -572,18 +566,18 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                       <SectionSeparator title="Transcription" />
                     </m.div>
                     <div className="border border-white/[0.08] rounded-lg overflow-hidden bg-background no-drag [&>*:last-child]:border-b-0">
-                      <Suspense fallback={<TabLoadingFallback />}>
+                      <Suspense fallback={null}>
                         <ModelsList enabled={activeTab === "models"} />
                       </Suspense>
                     </div>
                   </m.section>
                 </m.div>
               ) : activeTab === "dictionary" ? (
-                <Suspense fallback={<TabLoadingFallback />}>
+                <Suspense fallback={null}>
                   <DictionaryView />
                 </Suspense>
               ) : (
-                <Suspense fallback={<TabLoadingFallback />}>
+                <Suspense fallback={null}>
                   <TranscriptionHistoryView />
                 </Suspense>
               )}

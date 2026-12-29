@@ -82,17 +82,50 @@ function sameStatusMap(
   );
 }
 
+type ModelsSnapshot = {
+  infos: LocalModelInfo[];
+  statuses: Record<string, ModelStatus>;
+  activeModelId: string | null;
+};
+
+// The last answer from the main process. The models list paints from it on its
+// first frame, then refreshes; the main process stays the owner.
+let snapshot: ModelsSnapshot | null = null;
+
+/** Read every model's info and status from the main process and remember it. */
+export async function loadModelsSnapshot(): Promise<ModelsSnapshot> {
+  const [list, active, infoList] = await Promise.all([
+    window.stt?.getModelStatuses?.(),
+    window.stt?.getActiveModel?.(),
+    window.stt?.getModelInfos?.(),
+  ]);
+  snapshot = {
+    infos: infoList ?? snapshot?.infos ?? [],
+    statuses: list
+      ? Object.fromEntries(list.map((s) => [s.modelId ?? "", s]))
+      : (snapshot?.statuses ?? {}),
+    activeModelId: active || (snapshot?.activeModelId ?? null),
+  };
+  return snapshot;
+}
+
 /**
  * Multi-model view: pairs each registered model's static info with its live
  * install status and the active-model selection. Used by the models page.
  */
 export function useModels(options: UseModelsOptions = {}) {
   const enabled = options.enabled ?? true;
-  const [infos, setInfos] = useState<LocalModelInfo[]>([]);
-  const [statuses, setStatuses] = useState<Record<string, ModelStatus>>({});
-  const [activeModelId, setActiveModelId] = useState<string | null>(null);
+  const [infos, setInfos] = useState<LocalModelInfo[]>(
+    () => snapshot?.infos ?? [],
+  );
+  const [statuses, setStatuses] = useState<Record<string, ModelStatus>>(
+    () => snapshot?.statuses ?? {},
+  );
+  const [activeModelId, setActiveModelId] = useState<string | null>(
+    () => snapshot?.activeModelId ?? null,
+  );
   const selectionGenerationRef = useRef(0);
-  const [loaded, setLoaded] = useState(false);
+  const [loaded, setLoaded] = useState(() => snapshot !== null);
   const infosRef = useRef(infos);
   const statusesRef = useRef(statuses);
   const activeModelIdRef = useRef(activeModelId);
@@ -144,18 +177,10 @@ export function useModels(options: UseModelsOptions = {}) {
 
   const refresh = useCallback(async () => {
     try {
-      const [list, active, infoList] = await Promise.all([
-        window.stt?.getModelStatuses?.(),
-        window.stt?.getActiveModel?.(),
-        window.stt?.getModelInfos?.(),
-      ]);
-      if (infoList) updateInfos(infoList);
-      if (active) updateActiveModel(active);
-      if (list) {
-        updateStatuses(
-          Object.fromEntries(list.map((s) => [s.modelId ?? "", s])),
-        );
-      }
+      const next = await loadModelsSnapshot();
+      updateInfos(next.infos);
+      if (next.activeModelId) updateActiveModel(next.activeModelId);
+      updateStatuses(next.statuses);
     } catch {
       // ignore
     } finally {
