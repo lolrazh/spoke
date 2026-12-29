@@ -1,4 +1,9 @@
 import { useState, useEffect, useCallback } from "react";
+import {
+  getVocabularySnapshot,
+  loadVocabularySnapshot,
+  setVocabularySnapshot,
+} from "../state/vocabulary";
 
 /**
  * Renderer projection of the main process's vocabulary service. Mutations are
@@ -6,10 +11,20 @@ import { useState, useEffect, useCallback } from "react";
  * locally, so validation and persistence rules stay out of the renderer.
  */
 export function useVocabulary() {
-  const [dictionary, setDictionary] = useState<string[]>([]);
-  const [loaded, setLoaded] = useState(false);
+  const [dictionary, setDictionary] = useState<string[]>(
+    () => getVocabularySnapshot() ?? [],
+  );
+  const [loaded, setLoaded] = useState(
+    () => getVocabularySnapshot() !== null,
+  );
   const apply = useCallback((next: string[]) => {
-    setDictionary(next);
+    setVocabularySnapshot(next);
+    setDictionary((previous) =>
+      previous.length === next.length &&
+      previous.every((word, index) => word === next[index])
+        ? previous
+        : next,
+    );
   }, []);
 
   useEffect(() => {
@@ -17,12 +32,10 @@ export function useVocabulary() {
 
     (async () => {
       try {
-        const result = await window.electron?.getVocabularyDictionary?.();
-        if (isMounted && Array.isArray(result?.dictionary)) {
-          apply(result.dictionary);
-        }
+        const words = await loadVocabularySnapshot();
+        if (isMounted) apply(words);
       } catch {
-        if (isMounted) apply([]);
+        // Keep the words already shown; the next open reads them again.
       } finally {
         if (isMounted) setLoaded(true);
       }

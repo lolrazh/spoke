@@ -1,93 +1,29 @@
-import React, { useMemo, useState, useEffect } from "react";
+import React, { useMemo } from "react";
 
 type WeightKey = "bold" | "regular" | "semibold" | string;
 
-// Lazy SVG imports - modules loaded on demand, not at startup
-const SVG_LOADERS = import.meta.glob<string>(
+// The whole set is about 27 KB and ships inside the panel's own chunk, so an
+// icon is drawn in the same frame as the row it belongs to.
+const SVG_SOURCES = import.meta.glob<string>(
   "../../assets/sf-symbols/**/*.svg",
-  {
-    eager: false, // Lazy load - returns loader functions
-    import: "default",
-    query: "?raw",
-  },
+  { eager: true, import: "default", query: "?raw" },
 );
 
-// Build a map from normalized name to loader function
-const svgLoaderRegistry: Record<string, () => Promise<string>> = {};
-for (const [path, loader] of Object.entries(SVG_LOADERS)) {
+const svgByName = new Map<string, string>();
+for (const [path, svg] of Object.entries(SVG_SOURCES)) {
   const afterRoot = path.substring(
     path.lastIndexOf("sf-symbols/") + "sf-symbols/".length,
   );
-  const normalized = afterRoot
-    .replace(/\.svg$/i, "")
-    .split("/")
-    .join(".");
-  svgLoaderRegistry[normalized] = loader;
+  svgByName.set(afterRoot.replace(/\.svg$/i, "").split("/").join("."), svg);
 }
 
-// Cache for loaded SVG content - persists across renders
-const svgCache = new Map<string, string>();
-
-// Track in-flight loading promises to avoid duplicate requests
-const loadingPromises = new Map<string, Promise<string | null>>();
-
-async function loadSvgForName(
-  name: string,
-  weight?: WeightKey | null,
-): Promise<string | null> {
+function getSvg(name: string, weight?: WeightKey | null): string | null {
   const candidates = weight
     ? [`${name}.${weight}`, `${name}-${weight}`, name]
     : [name];
-
   for (const candidate of candidates) {
-    // Return cached SVG if available
-    const cached = svgCache.get(candidate);
-    if (cached !== undefined) {
-      return cached;
-    }
-
-    // Check if there's a loader for this name
-    const loader = svgLoaderRegistry[candidate];
-    if (loader) {
-      // Check if already loading
-      const existing = loadingPromises.get(candidate);
-      if (existing) {
-        return existing;
-      }
-
-      // Start loading and cache the promise
-      const loadPromise = loader().then(
-        (svg) => {
-          svgCache.set(candidate, svg);
-          loadingPromises.delete(candidate);
-          return svg;
-        },
-        (error) => {
-          // Do not pin a failed lazy import forever. A later render can retry
-          // after a transient chunk-load failure.
-          loadingPromises.delete(candidate);
-          throw error;
-        },
-      );
-      loadingPromises.set(candidate, loadPromise);
-      return loadPromise;
-    }
-  }
-
-  return null;
-}
-
-// Sync version for initial render - returns cached value or null
-function getCachedSvg(name: string, weight?: WeightKey | null): string | null {
-  const candidates = weight
-    ? [`${name}.${weight}`, `${name}-${weight}`, name]
-    : [name];
-
-  for (const candidate of candidates) {
-    const cached = svgCache.get(candidate);
-    if (cached !== undefined) {
-      return cached;
-    }
+    const svg = svgByName.get(candidate);
+    if (svg !== undefined) return svg;
   }
   return null;
 }
@@ -172,36 +108,10 @@ const SfIcon: React.FC<SfIconProps> = ({
   className = "",
   title,
 }) => {
-  // Try to get cached SVG synchronously for instant render
-  const [rawSvg, setRawSvg] = useState<string | null>(() =>
-    getCachedSvg(name, weight),
-  );
-
-  // Load SVG if not cached
-  useEffect(() => {
-    // Skip if already loaded
-    const cachedSvg = getCachedSvg(name, weight);
-    if (cachedSvg !== null) {
-      setRawSvg(cachedSvg);
-      return;
-    }
-
-    let cancelled = false;
-    loadSvgForName(name, weight).then((svg) => {
-      if (!cancelled && svg) {
-        setRawSvg(svg);
-      }
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [name, weight]);
-
-  const normalizedSvg = useMemo(
-    () => (rawSvg ? sanitizeSvg(rawSvg, title) : null),
-    [rawSvg, title],
-  );
+  const normalizedSvg = useMemo(() => {
+    const svg = getSvg(name, weight);
+    return svg ? sanitizeSvg(svg, title) : null;
+  }, [name, weight, title]);
 
   const scale = OPTICAL_SCALE[name] ?? 1;
   const renderedSize = size * scale;

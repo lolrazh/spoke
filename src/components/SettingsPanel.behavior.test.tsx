@@ -82,7 +82,8 @@ describe("components/SettingsPanel behavior", () => {
 
     const switches = Array.from(container.querySelectorAll(".switch-track"));
     // First switch is "Show Floating Bar"
-    const first = switches[0] as HTMLElement;
+    // Order: Auto-Space, Screen Context, Floating Bar, Dock
+    const first = switches[2] as HTMLElement;
     await act(async () => {
       first.dispatchEvent(new MouseEvent("click", { bubbles: true }));
       await Promise.resolve();
@@ -100,8 +101,8 @@ describe("components/SettingsPanel behavior", () => {
     });
 
     const switches = Array.from(container.querySelectorAll(".switch-track"));
-    // Defaults group order: Floating Bar, Dock, Auto-Space
-    const autoSpaceSwitch = switches[2] as HTMLElement;
+    // Order: Auto-Space, Screen Context, Floating Bar, Dock
+    const autoSpaceSwitch = switches[0] as HTMLElement;
     await act(async () => {
       autoSpaceSwitch.dispatchEvent(new MouseEvent("click", { bubbles: true }));
       await Promise.resolve();
@@ -121,8 +122,8 @@ describe("components/SettingsPanel behavior", () => {
     });
 
     const switches = Array.from(container.querySelectorAll(".switch-track"));
-    // Defaults group order: Floating Bar, Dock, Auto-Space, Screen Context
-    const screenContextSwitch = switches[3] as HTMLElement;
+    // Order: Auto-Space, Screen Context, Floating Bar, Dock
+    const screenContextSwitch = switches[1] as HTMLElement;
     expect(screenContextSwitch.getAttribute("aria-checked")).toBe("false");
     const context = (window as any).localContext;
     expect(context.requestScreenPermission).not.toHaveBeenCalled();
