@@ -51,11 +51,14 @@ export function normalizeTranscript(
     if (family === "parakeet")
       normalized = normalizeParakeetTranscript(normalized);
     if (family === "cohere") {
+      // Near-silent audio can come back as "...".
+      if (!/[\p{L}\p{N}]/u.test(normalized)) return "";
       normalized = normalizeSpokenPullRequests(normalized);
-      // Nano writes some numbers as digits and spells out others. The rules are
-      // English only: French "six cents" is 600, not 6 cents.
+      // The sidecar asks for English word for word, so "um", stutters and
+      // spelled-out numbers are cleaned here. The rules are English only:
+      // French "six cents" is 600, not 6 cents.
       if (language === "en")
-        normalized = normalizeNumberUnits(normalizeSpokenNumbers(normalized));
+        normalized = normalizeParakeetTranscript(normalized);
     }
     normalized = formatPullRequestReferences(joinSpelledAcronyms(normalized));
   } catch (error) {

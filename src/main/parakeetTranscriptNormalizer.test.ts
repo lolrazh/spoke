@@ -17,6 +17,18 @@ describe("main/parakeetTranscriptNormalizer", () => {
     );
   });
 
+  it("removes several fillers in a row without doubling commas", () => {
+    expect(normalizeParakeetTranscript("Like the setting, um, uh, um, on the menu")).toBe(
+      "Like the setting, on the menu",
+    );
+  });
+
+  it("removes a filler set off by commas after a word such as said", () => {
+    expect(normalizeParakeetTranscript("Do what I said, um, and use, uh, the tagger")).toBe(
+      "Do what I said, and use, the tagger",
+    );
+  });
+
   it("preserves fillers when the speaker refers to them literally", () => {
     expect(normalizeParakeetTranscript('type "um" in the field')).toBe(
       'Type "um" in the field',

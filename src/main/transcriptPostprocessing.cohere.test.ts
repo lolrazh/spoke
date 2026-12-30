@@ -49,6 +49,16 @@ describe("Cohere Nano post-processing", () => {
     ]) expect(nano(text)).toBe(text);
   });
 
+  it("keeps you know and I mean but drops hesitations and stutters", () => {
+    expect(nano("Um, I I think, you know, it's, uh, basically done. I mean, yeah.")).toBe(
+      "I think, you know, it's, basically done. I mean, yeah.",
+    );
+  });
+
+  it("returns nothing for a transcript without words", () => {
+    expect(nano("...")).toBe("");
+  });
+
   it("only rewrites numbers in English", () => {
     expect(
       normalizeTranscript("Il y a six cents personnes.", "cohere", [], undefined, undefined, "fr"),
