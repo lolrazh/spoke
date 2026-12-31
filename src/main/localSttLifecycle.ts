@@ -64,7 +64,7 @@ async function normalizeTranscriptForModel(
   dictionary: readonly string[],
   decoderOwned: readonly string[] = [],
 ): Promise<string> {
-  return normalizeTranscript(text, getModelFamily(modelId), dictionary, undefined, decoderOwned);
+  return normalizeTranscript(text, getModelFamily(modelId), dictionary, undefined, decoderOwned, getDictationLanguage(modelId));
 }
 
 function logSidecarShutdownFailure(context: string, error: unknown): void {

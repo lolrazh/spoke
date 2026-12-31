@@ -1,7 +1,8 @@
 /**
- * Conservative, deterministic cleanup for Parakeet transcripts.
+ * Conservative, deterministic cleanup for Parakeet transcripts, also used for
+ * the word-for-word English transcripts of Cohere Nano.
  *
- * Parakeet is fast, but it can return spoken-form numbers, hesitation fillers,
+ * Both can return spoken-form numbers, hesitation fillers,
  * and lowercase sentence starts. Keep this module deliberately narrow: every
  * transformation must have one clear written form. Vocabulary-specific
  * spelling remains the responsibility of dictionaryCorrection.
@@ -31,11 +32,11 @@ const PROTECTED_FILLER_CONTEXT = new Set([
 ]);
 
 function previousWord(text: string, index: number): string {
-  return text.slice(0, index).match(/([\p{L}\p{N}]+)\W*$/u)?.[1] ?? "";
+  return text.slice(0, index).match(/([\p{L}\p{N}]+)[ \t]*$/u)?.[1] ?? "";
 }
 
 function nextWord(text: string, index: number): string {
-  return text.slice(index).match(/^\W*([\p{L}\p{N}]+)/u)?.[1] ?? "";
+  return text.slice(index).match(/^[ \t]*([\p{L}\p{N}]+)/u)?.[1] ?? "";
 }
 
 function isQuotedOrHyphenated(
@@ -84,7 +85,7 @@ function removeHesitationFillers(text: string): string {
         "$1",
       )
       .replace(new RegExp(FILLER_MARKER, "gu"), "")
-      .replace(/,\s*,/gu, ",")
+      .replace(/,(?:\s*,)+/gu, ",")
       .replace(/(^|\n)\s*[,;:]\s*/gu, "$1")
       .replace(/[ \t]+([,.;!?])/gu, "$1")
       .replace(/[ \t]{2,}/gu, " ")

@@ -1049,8 +1049,11 @@ class CohereEngine(Engine):
             log(f"sidecar: warmup failed; continuing cold: {exc}")
 
     def _run(self, audio: np.ndarray) -> str:
-        # "clean" leaves out hesitations and most repeated words.
-        options = {"language": self.language, "transcript_mode": "clean"}
+        # "clean" also deletes most "you know" and "I mean". Take English word for
+        # word and let the main process drop "um" and stutters. Its rules are
+        # English only, so other languages keep "clean".
+        mode = "verbatim" if self.language == "en" else "clean"
+        options = {"language": self.language, "transcript_mode": mode}
         if self.fast is not None:
             return self.fast.transcribe(audio, **options)
         samples = mx.array(np.asarray(audio, dtype=np.float32))

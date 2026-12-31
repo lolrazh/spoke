@@ -40,6 +40,7 @@ export function normalizeTranscript(
   dictionary: readonly string[],
   trace?: CorrectionTrace[],
   decoderOwned?: readonly string[],
+  language = "en",
 ): string {
   let normalized = text;
   try {
@@ -49,8 +50,16 @@ export function normalizeTranscript(
     }
     if (family === "parakeet")
       normalized = normalizeParakeetTranscript(normalized);
-    if (family === "cohere")
+    if (family === "cohere") {
+      // Near-silent audio can come back as "...".
+      if (!/[\p{L}\p{N}]/u.test(normalized)) return "";
       normalized = normalizeSpokenPullRequests(normalized);
+      // The sidecar asks for English word for word, so "um", stutters and
+      // spelled-out numbers are cleaned here. The rules are English only:
+      // French "six cents" is 600, not 6 cents.
+      if (language === "en")
+        normalized = normalizeParakeetTranscript(normalized);
+    }
     normalized = formatPullRequestReferences(joinSpelledAcronyms(normalized));
   } catch (error) {
     console.warn(

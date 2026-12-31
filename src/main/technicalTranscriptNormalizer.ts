@@ -34,8 +34,8 @@ const SPOKEN_PULL_REQUEST = new RegExp(
 );
 
 /**
- * Write spoken PR numbers as digits and leave every other number alone. For
- * models that already format numbers but spell out short reference IDs.
+ * Write spoken PR numbers as digits, including the "P. R. Four Fifty One" form
+ * that the general number rules do not read.
  */
 export function normalizeSpokenPullRequests(text: string): string {
   return text.replace(
