@@ -1,5 +1,37 @@
 [
   {
+    "version": "0.1.38",
+    "headline": "Cohere Nano Is Twice as Fast",
+    "summary": "Cohere Transcribe 2.0 Nano now writes your words in about half the time, takes up a third less space, and handles spoken numbers properly.",
+    "items": [
+      {
+        "type": "improved",
+        "title": "Numbers Written as Numbers",
+        "description": "In English, Nano now writes \"thirty minutes\" as 30 minutes, \"two hundred dollars\" as $200, and \"five thirty p.m.\" as 5:30 PM."
+      },
+      {
+        "type": "improved",
+        "title": "A Smaller Nano",
+        "description": "The model is now 366 MB instead of 565 MB, with the same accuracy in our tests. If you already use Nano, Spoke downloads the new version in the background after you update and switches over between dictations."
+      },
+      {
+        "type": "performance",
+        "title": "Faster Cohere Nano",
+        "description": "Your text now appears about twice as fast after you finish speaking."
+      },
+      {
+        "type": "performance",
+        "title": "Less Waiting with Parakeet and Whisper",
+        "description": "Spoke now checks your recording for speech much faster, so Parakeet and Whisper finish a little sooner too, especially on longer dictations."
+      },
+      {
+        "type": "fixed",
+        "title": "Nano Keeps Your Words",
+        "description": "In English, Nano often deleted phrases like \"you know\" and \"I mean\". They now stay in your text, while \"um\", \"uh\" and stutters are still cleaned up."
+      }
+    ]
+  },
+  {
     "version": "0.1.37",
     "headline": "Small Model, Big Ears",
     "summary": "Spoke has a new recommended speech model that is more accurate and leaves out filler words. It can also use the names on your screen to get spelling right, and the panel opens faster.",
