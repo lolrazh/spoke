@@ -52,8 +52,8 @@ WHISPER_REQUIRED_MODEL_FILES = (
 )
 
 # Cohere 2.0 Nano model identity / files.
-COHERE_MODEL_ID = "spokedotso/cohere-transcribe-2.0-nano-mlx-8bit"
-COHERE_MODEL_DISPLAY_NAME = "Cohere Transcribe 2.0 Nano 8-bit"
+COHERE_MODEL_ID = "spokedotso/cohere-transcribe-2.0-nano-mlx-6bit"
+COHERE_MODEL_DISPLAY_NAME = "Cohere Transcribe 2.0 Nano"
 # Keep in sync with the `requiredFilePaths` for Cohere Nano in
 # src/main/localModelContract.ts (the install-completeness gate).
 COHERE_REQUIRED_MODEL_FILES = (
@@ -136,6 +136,7 @@ PARAKEET_FUSED_QKV_MODE = os.environ.get(
 PARAKEET_FAST_DECODE_MODE = os.environ.get(
     "SPOKE_STT_PARAKEET_FAST_DECODE", "1"
 ).strip().lower()
+COHERE_FAST_MODE = os.environ.get("SPOKE_STT_COHERE_FAST", "1").strip().lower()
 WARMUP_SAMPLE_LEN = 8
 
 
@@ -321,37 +322,35 @@ def spectral_stats(audio: np.ndarray) -> dict[str, float]:
             "active_frame_ratio": 0.0,
         }
 
+    frames = np.lib.stride_tricks.sliding_window_view(audio, SPECTRAL_FRAME_LENGTH)[
+        ::SPECTRAL_HOP_LENGTH
+    ]
+    frame_count = len(frames)
+    frame_rms = np.sqrt(np.mean(np.square(frames, dtype=np.float64), axis=1))
+    frames = frames[frame_rms >= SPECTRAL_ACTIVE_RMS_THRESHOLD]
+
     window = np.hanning(SPECTRAL_FRAME_LENGTH).astype(np.float32)
-    entropy_values: list[float] = []
-    flatness_values: list[float] = []
-    frame_count = 0
+    centered = frames - frames.mean(axis=1, keepdims=True)
+    spectrum = np.abs(np.fft.rfft(centered * window, axis=1)) ** 2
+    spectrum = spectrum[:, 2:] + 1e-12
+    totals = np.sum(spectrum, axis=1)
+    audible = totals > 1e-12
+    spectrum, totals = spectrum[audible], totals[audible]
+    if len(spectrum) == 0:
+        return {
+            "spectral_entropy": 0.0,
+            "spectral_flatness": 0.0,
+            "active_frame_ratio": 0.0,
+        }
 
-    for start in range(0, len(audio) - SPECTRAL_FRAME_LENGTH + 1, SPECTRAL_HOP_LENGTH):
-        frame_count += 1
-        frame = audio[start : start + SPECTRAL_FRAME_LENGTH]
-        frame_rms = float(np.sqrt(np.mean(np.square(frame, dtype=np.float64))))
-        if frame_rms < SPECTRAL_ACTIVE_RMS_THRESHOLD:
-            continue
-
-        spectrum = np.abs(np.fft.rfft((frame - float(np.mean(frame))) * window)) ** 2
-        spectrum = spectrum[2:] + 1e-12
-        total = float(np.sum(spectrum))
-        if total <= 1e-12:
-            continue
-
-        probabilities = spectrum / total
-        entropy = float(
-            -np.sum(probabilities * np.log(probabilities)) / np.log(len(probabilities))
-        )
-        flatness = float(np.exp(np.mean(np.log(spectrum))) / np.mean(spectrum))
-        entropy_values.append(entropy)
-        flatness_values.append(flatness)
-
-    active_frames = len(entropy_values)
+    # Entropy of spectrum / total, written so the logarithm is taken only once.
+    logs = np.log(spectrum)
+    entropy = np.log(totals) - np.sum(spectrum * logs, axis=1) / totals
+    flatness = np.exp(np.mean(logs, axis=1)) / np.mean(spectrum, axis=1)
     return {
-        "spectral_entropy": float(np.mean(entropy_values)) if entropy_values else 0.0,
-        "spectral_flatness": float(np.mean(flatness_values)) if flatness_values else 0.0,
-        "active_frame_ratio": active_frames / frame_count if frame_count else 0.0,
+        "spectral_entropy": float(np.mean(entropy) / np.log(spectrum.shape[1])),
+        "spectral_flatness": float(np.mean(flatness)),
+        "active_frame_ratio": len(spectrum) / frame_count,
     }
 
 
@@ -1001,9 +1000,9 @@ def should_skip_decoded_segment(result) -> bool:
 class CohereEngine(Engine):
     def __init__(self, weights_dir: Path, language: str | None) -> None:
         self.weights_dir = weights_dir
-        self.model_path = str(weights_dir)
         self.set_language(language)
         self.model = None
+        self.fast = None
         self.load_ms: int | None = None
         self.load_peak_memory_bytes = 0
 
@@ -1017,13 +1016,15 @@ class CohereEngine(Engine):
         reset_peak_memory()
         start = time.perf_counter()
 
-        from mlx_audio.stt import load
+        from cohere_fast import FastCohere, load_model
 
-        self.model = load(self.model_path, lazy=False)
+        self.model = load_model(self.weights_dir)
         if self.model.sample_rate != SAMPLE_RATE:
             raise RuntimeError(
                 f"Cohere sample rate {self.model.sample_rate} != expected {SAMPLE_RATE}"
             )
+        if is_enabled(COHERE_FAST_MODE):
+            self.fast = FastCohere(self.model)
 
         self.load_ms = round((time.perf_counter() - start) * 1000)
         self.load_peak_memory_bytes = memory_snapshot()["peak_memory_bytes"]
@@ -1047,13 +1048,13 @@ class CohereEngine(Engine):
         except Exception as exc:
             log(f"sidecar: warmup failed; continuing cold: {exc}")
 
-    def _run(self, audio: np.ndarray):
+    def _run(self, audio: np.ndarray) -> str:
         # "clean" leaves out hesitations and most repeated words.
-        return self.model.generate(
-            mx.array(np.asarray(audio, dtype=np.float32)),
-            language=self.language,
-            transcript_mode="clean",
-        )
+        options = {"language": self.language, "transcript_mode": "clean"}
+        if self.fast is not None:
+            return self.fast.transcribe(audio, **options)
+        samples = mx.array(np.asarray(audio, dtype=np.float32))
+        return self.model.generate(samples, **options).text or ""
 
     def transcribe(self, audio: np.ndarray, prompt: str | None = None) -> None:
         # The decoder has an undocumented context slot, but filling it with a
@@ -1089,12 +1090,11 @@ class CohereEngine(Engine):
         if self.model is None:
             raise RuntimeError("Cohere Nano model has not been loaded.")
 
-        result = self._run(audio)
+        transcript = self._run(audio).strip()
         inference_ms = round((time.perf_counter() - start) * 1000)
         memory = memory_snapshot()
         clear_cache_if_enabled()
 
-        transcript = str(getattr(result, "text", "") or "").strip()
         metrics = self._metrics(
             stats=stats,
             inference_ms=inference_ms,

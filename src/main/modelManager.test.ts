@@ -599,18 +599,18 @@ describe("modelManager", () => {
 
     it("resolves Hugging Face relative redirect URLs", () => {
       const redirect = resolveDownloadRedirectUrl(
-        "/api/resolve-cache/models/spokedotso/cohere-transcribe-2.0-nano-mlx-8bit/config.json?etag=test",
-        "https://huggingface.co/spokedotso/cohere-transcribe-2.0-nano-mlx-8bit/resolve/revision/config.json",
+        "/api/resolve-cache/models/spokedotso/cohere-transcribe-2.0-nano-mlx-6bit/config.json?etag=test",
+        "https://huggingface.co/spokedotso/cohere-transcribe-2.0-nano-mlx-6bit/resolve/revision/config.json",
       );
       expect(redirect).toBe(
-        "https://huggingface.co/api/resolve-cache/models/spokedotso/cohere-transcribe-2.0-nano-mlx-8bit/config.json?etag=test",
+        "https://huggingface.co/api/resolve-cache/models/spokedotso/cohere-transcribe-2.0-nano-mlx-6bit/config.json?etag=test",
       );
     });
 
     it("keeps absolute redirect URLs unchanged", () => {
       const redirect = resolveDownloadRedirectUrl(
         "https://cdn-lfs.huggingface.co/model.safetensors",
-        "https://huggingface.co/spokedotso/cohere-transcribe-2.0-nano-mlx-8bit/resolve/revision/model.safetensors",
+        "https://huggingface.co/spokedotso/cohere-transcribe-2.0-nano-mlx-6bit/resolve/revision/model.safetensors",
       );
       expect(redirect).toBe("https://cdn-lfs.huggingface.co/model.safetensors");
     });
@@ -889,9 +889,11 @@ describe("modelManager", () => {
       expect(getOutdatedModelIds()).toEqual([]);
     });
 
-    it("moves an old Cohere install to 2.0 Nano as an outdated model", () => {
-      const legacyId = "spokedotso/cohere-transcribe-03-2026-mlx-4bit";
-      const nanoId = "spokedotso/cohere-transcribe-2.0-nano-mlx-8bit";
+    it.each([
+      "spokedotso/cohere-transcribe-2.0-nano-mlx-8bit",
+      "spokedotso/cohere-transcribe-03-2026-mlx-4bit",
+    ])("moves %s to the 6-bit Nano as an outdated model", (legacyId) => {
+      const nanoId = "spokedotso/cohere-transcribe-2.0-nano-mlx-6bit";
       mockStateWithWeights(
         {
           activeModelId: legacyId,

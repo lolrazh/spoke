@@ -64,6 +64,7 @@ pyinstaller \
   --hidden-import mlx_whisper.tokenizer \
   --hidden-import mlx_whisper.whisper \
   --hidden-import nemotron_streaming \
+  --hidden-import cohere_fast \
   --hidden-import mlx_audio.stt.models.nemotron_asr \
   --hidden-import mlx_audio.stt.models.cohere_asr_v2 \
   --hidden-import tiktoken \

@@ -12,7 +12,7 @@ vi.mock("./icons/SfIcon", () => ({
 }));
 
 const info: LocalModelInfo = {
-  modelId: "spokedotso/cohere-transcribe-2.0-nano-mlx-8bit",
+  modelId: "spokedotso/cohere-transcribe-2.0-nano-mlx-6bit",
   family: "cohere",
   displayName: "Cohere Transcribe 2.0 Nano",
   tagline: "Multilingual speech recognition tuned for accuracy.",

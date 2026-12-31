@@ -63,16 +63,20 @@ const WHISPER_MANIFEST: ModelManifest = {
   ],
 };
 
-// ── Cohere Transcribe 2.0 Nano (8-bit) ───────────────────────────────
+// ── Cohere Transcribe 2.0 Nano (6-bit) ───────────────────────────────
 
-const COHERE_ID = "spokedotso/cohere-transcribe-2.0-nano-mlx-8bit";
-// Replaced by 2.0 Nano. Installed copies move to it through the background update.
-const LEGACY_COHERE_ID = "spokedotso/cohere-transcribe-03-2026-mlx-4bit";
-const COHERE_VERSION = "4ac796e8038c6f3e92c557b956800de49f93c5d7";
+const COHERE_ID = "spokedotso/cohere-transcribe-2.0-nano-mlx-6bit";
+// Replaced by the 6-bit Nano. Installed copies move to it through the
+// background update.
+const LEGACY_COHERE_IDS = [
+  "spokedotso/cohere-transcribe-2.0-nano-mlx-8bit",
+  "spokedotso/cohere-transcribe-03-2026-mlx-4bit",
+];
+const COHERE_VERSION = "4a62637aa35a24df2fde52e9532758f403bc84ca";
 const COHERE_BASE = hfResolveBase(COHERE_ID, COHERE_VERSION);
 
-// Loads through mlx-audio. The upstream repo also ships an alignment tokenizer
-// for word timestamps, which dictation does not use.
+// Loads through mlx-audio with a small change (local-stt/cohere_fast.py). The
+// word timestamp parts of the original model are left out.
 const COHERE_MANIFEST: ModelManifest = {
   manifestVersion: LOCAL_MODEL_MANIFEST_VERSION,
   family: "cohere",
@@ -85,16 +89,16 @@ const COHERE_MANIFEST: ModelManifest = {
       path: "config.json",
       url: `${COHERE_BASE}/config.json`,
       sha256:
-        "1d19bb6e8606415cc7471971fc8dd9fb06793167c2205a926584f1e98a73bc59",
-      size: 2422,
+        "8a292101b1b92937d3de1ae4358fa21fcd0c57e92910bf2b898abfbdd5f0b5c7",
+      size: 2897,
     },
     {
       role: "weights",
       path: "model.safetensors",
       url: `${COHERE_BASE}/model.safetensors`,
       sha256:
-        "f2f6c7d47702ff49b4b17d94f1876d92e136d6abfd74cc2364ddf0769764790f",
-      size: 564756357,
+        "cb6bdc356eedb322c60b8e7c0c5d237129cdb1d57b0be2208e8ee1b9081b0fc6",
+      size: 365906536,
     },
     {
       role: "tokenizer",
@@ -283,7 +287,7 @@ const LOCAL_MODELS: Record<string, LocalModelEntry> = {
     info: makeInfo(COHERE_MANIFEST, {
       tagline: "Multilingual speech recognition that leaves out filler words.",
       languageCount: 14,
-      quantization: "8-bit",
+      quantization: "6-bit",
       isDefault: true,
     }),
     requiredFilePaths: [
@@ -328,7 +332,7 @@ export function isKnownModelId(modelId: string | null | undefined): boolean {
 const RENAMED_MODEL_IDS: Record<string, string> = {
   [LEGACY_NEMOTRON_ID]: NEMOTRON_ID,
   [LEGACY_PARAKEET_ID]: PARAKEET_ID,
-  [LEGACY_COHERE_ID]: COHERE_ID,
+  ...Object.fromEntries(LEGACY_COHERE_IDS.map((id) => [id, COHERE_ID])),
 };
 
 /** Resolve model IDs renamed between releases without losing installed state. */
